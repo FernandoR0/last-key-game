@@ -43,7 +43,7 @@ public static class CoreQa
         Check(s.Players[0].DirectiveAwarded,"speed check uses directive window");
         var ignored = Game(); ignored.Tick(34); ignored.IgnoreEcho(0);float danger=ignored.Players[0].Danger; ignored.Tick(13);
         Check(ignored.Players[0].Danger==danger&&!ignored.AcceptEcho(0),"ignoring echo has no penalty");
-        var combo = Game(); for(int i=0;i<22;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
+        var combo = Game(); for(int i=0;i<combo.Rules.streakStep;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
         combo.Input(0,combo.Text[combo.Players[0].Cursor]);Check(combo.Players[0].RoundScore-previous>=2,"clean combo multiplies score");
         UnityEngine.Debug.Log("TOTAL " + passed + " PASS");
     }

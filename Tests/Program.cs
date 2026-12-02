@@ -190,8 +190,124 @@ static class Program
             "Numbers uses only digits and separators");
     }
 
-    static void Main()
+    static void TestCompetitiveBalance()
     {
+        var rules = LoadResource<Rules>("last_key_rules.json");
+        var content = LoadResource<ContentBank>("last_key_content.json");
+        foreach (RoundMode mode in Enum.GetValues<RoundMode>())
+        {
+            var game = new Competition(rules, content);
+            var openings = new int[rules.rounds];
+            var runningTotals = new int[game.Players.Length];
+            float previousWpm = 0;
+            float previousAccuracy = 0;
+            for (int round = 0; round < rules.rounds; round++)
+            {
+                game.StartRound(mode);
+                openings[round] = game.Text.Length;
+                Check(game.Players.All(p => p.Prompt == game.Text && p.RoundScore == 0 && p.Danger == 0 &&
+                    !p.EchoAccepted && !p.DirectiveAwarded), "equal opening and reset: " + mode + " round " + game.Round);
+                Check(game.BotWpm(0) > previousWpm && game.BotAccuracy(0) > previousAccuracy &&
+                    game.BotWpm(0) < game.BotWpm(1) && game.BotWpm(1) < game.BotWpm(2) &&
+                    game.BotAccuracy(0) < game.BotAccuracy(1) && game.BotAccuracy(1) < game.BotAccuracy(2),
+                    "bot difficulty and distinct slots: " + mode + " round " + game.Round);
+                previousWpm = game.BotWpm(0);
+                previousAccuracy = game.BotAccuracy(0);
+                while (game.Phase == Phase.Running)
+                {
+                    game.Tick(.2f);
+                    if (game.Phase == Phase.Running) TypeCorrect(game, 1);
+                }
+                for (int i = 0; i < runningTotals.Length; i++) runningTotals[i] += game.Players[i].RoundScore;
+                Check(game.Players.Select(p => p.TotalScore).SequenceEqual(runningTotals) &&
+                    game.Players.Where(p => p.Bot).All(p => p.Correct > 0), "complete round tally: " + mode + " round " + game.Round);
+            }
+            Check(openings.SequenceEqual(openings.OrderBy(n => n)) && openings[0] < openings[^1],
+                "opening length progresses: " + mode);
+            Check(game.Phase == Phase.Finished && game.Ranking().Select(p => p.TotalScore)
+                .SequenceEqual(runningTotals.OrderByDescending(n => n)) &&
+                game.Winners().Length == runningTotals.Count(n => n == runningTotals.Max()) &&
+                game.Winners().All(p => p.TotalScore == runningTotals.Max()), "final standings: " + mode);
+        }
+
+        var clean = new Competition(content: new ContentBank { classic = new[] { "ab cd" } });
+        clean.StartRound();
+        TypeCorrect(clean, 5);
+        Check(clean.Players[0].RoundScore == 5 + 2 * clean.Rules.wordBonus, "complete clean words earn the word bonus");
+        var error = new Competition(content: new ContentBank { classic = new[] { "ab cd" } });
+        error.StartRound();
+        TypeCorrect(error, 1);
+        error.Input(0, '#');
+        TypeCorrect(error, 4);
+        Check(error.Players[0].RoundScore == 5 + error.Rules.wordBonus, "a typo cancels the current word bonus only");
+
+        var combo = Game();
+        TypeCorrect(combo, combo.Rules.streakStep * combo.Rules.maxMultiplier + 1);
+        int score = combo.Players[0].RoundScore;
+        TypeCorrect(combo, 1);
+        Check(combo.Players[0].RoundScore - score == combo.Rules.maxMultiplier ||
+            combo.Players[0].RoundScore - score == combo.Rules.maxMultiplier + combo.Rules.wordBonus,
+            "combo multiplier respects its cap");
+    }
+
+    static void SimulateMatches()
+    {
+        Console.WriteLine("Mode,WPM,Accuracy,Wins,Eliminations,Mean score,Mean best rival,Bonus percent,ECHO completed/accepted");
+        var rules = LoadResource<Rules>("last_key_rules.json");
+        var content = LoadResource<ContentBank>("last_key_content.json");
+        foreach (var (mode, profile) in from mode in Enum.GetValues<RoundMode>()
+            from profile in new[] { (Wpm: 24, Accuracy: 80), (Wpm: 35, Accuracy: 90), (Wpm: 48, Accuracy: 97) }
+            select (mode, profile))
+        {
+            var (wpm, accuracy) = profile;
+            int score = 0, bonus = 0, wins = 0, knockouts = 0, accepts = 0, successes = 0;
+            double rivalMax = 0;
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                var game = new Competition(rules, content, seed);
+                var human = game.Players[0];
+                for (int round = 0; round < rules.rounds; round++)
+                {
+                    game.StartRound(mode);
+                    double credit = 0;
+                    int attempts = 0;
+                    while (game.Phase == Phase.Running)
+                    {
+                        game.Tick(.1f);
+                        if (game.Phase != Phase.Running || human.Eliminated) continue;
+                        if (game.EchoOffered && !human.EchoAccepted && !human.EchoResolved && human.Danger < 50)
+                            if (game.AcceptEcho(0)) accepts++;
+                        bool echo = human.EchoAccepted && !human.EchoResolved;
+                        if (!echo && mode == RoundMode.Memory && game.Elapsed < human.MemoryRevealUntil) continue;
+                        credit += .1 * wpm * 5 / 60;
+                        if (credit < 1) continue;
+                        credit--;
+                        int previousBonus = human.Bonus;
+                        char expected = echo ? Competition.EchoText[human.EchoCursor] : game.Text[human.Cursor];
+                        bool correct = ((attempts + 1) * accuracy / 100) > (attempts * accuracy / 100);
+                        attempts++;
+                        game.Input(0, correct ? expected : '#');
+                        if (echo && human.EchoResolved && human.Bonus >= previousBonus + rules.echoReward) successes++;
+                    }
+                    if (human.Eliminated) knockouts++;
+                    bonus += human.Bonus;
+                }
+                if (game.Winners().Contains(human)) wins++;
+                score += human.TotalScore;
+                rivalMax += game.Players.Skip(1).Max(p => p.TotalScore);
+            }
+            Console.WriteLine(FormattableString.Invariant($"{mode},{wpm},{accuracy},{wins},{knockouts},{score / 30.0:F1},{rivalMax / 30:F1},{100.0 * bonus / score:F1},{successes}/{accepts}"));
+        }
+    }
+
+    static void Main(string[] args)
+    {
+        if (args.Contains("--simulate-balance"))
+        {
+            SimulateMatches();
+            return;
+        }
+
         var g = Game();
         Check(g.Players.Length == 4 && g.Players.Count(p => p.Bot) == 3, "one human, three bots");
         g.Tick(1); g.Input(0, g.Text[0]);
@@ -226,12 +342,13 @@ static class Program
         Check(s.Players[0].DirectiveAwarded,"speed check uses directive window");
         var ignored = Game(); ignored.Tick(34); ignored.IgnoreEcho(0);float danger=ignored.Players[0].Danger; ignored.Tick(13);
         Check(ignored.Players[0].Danger==danger&&!ignored.AcceptEcho(0),"ignoring echo has no penalty");
-        var combo = Game(); for(int i=0;i<22;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
+        var combo = Game(); for(int i=0;i<combo.Rules.streakStep;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
         combo.Input(0,combo.Text[combo.Players[0].Cursor]);Check(combo.Players[0].RoundScore-previous>=2,"clean combo multiplies score");
         TestDirectives();
         TestDanger();
         TestEcho();
         TestContent();
+        TestCompetitiveBalance();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }
 }
