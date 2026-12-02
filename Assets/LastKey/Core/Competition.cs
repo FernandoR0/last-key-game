@@ -17,8 +17,8 @@ namespace LastKey.Core
         public float suddenDeathDangerMultiplier = 3, precisionDangerMultiplier = 2;
         public int directiveBonus = 75, cleanTarget = 25, precisionTarget = 12;
         public float speedTarget = 30, directiveSeconds = 12, memoryRevealSeconds = 4;
-        public int echoReward = 150;
-        public float echoRecovery = 15, echoPenalty = 15, echoSeconds = 12;
+        public int echoReward = 100;
+        public float echoRecovery = 18, echoPenalty = 12, echoSeconds = 14, echoOfferSeconds = 8;
         public float[] botWpm = { 29, 36, 43 };
         public float[] botAccuracy = { .90f, .94f, .96f };
     }
@@ -52,7 +52,7 @@ namespace LastKey.Core
         public int DirectiveStreak, EchoCursor;
         internal int DirectiveStartCorrect, DirectiveStartErrors;
         public float EchoRemaining;
-        internal float BotCredit;
+        internal float BotCredit, PausedMemoryReveal;
         internal int WordCorrect;
         public Competitor(string name, bool bot) { Name = name; Bot = bot; }
         internal void Reset()
@@ -61,7 +61,7 @@ namespace LastKey.Core
             Bonus=0;
             Danger = ActiveSeconds = BotCredit = 0; WordCorrect = 0;
             DirectiveAwarded = EchoAccepted = EchoResolved = false;
-            DirectiveStreak = EchoCursor = 0; EchoRemaining = 0;
+            DirectiveStreak = EchoCursor = 0; EchoRemaining = PausedMemoryReveal = 0;
         }
     }
 
@@ -98,7 +98,8 @@ namespace LastKey.Core
             if (Rules.rounds < 1 || Rules.roundSeconds <= 0 || Rules.directiveSeconds <= 0 ||
                 Rules.errorDanger <= 0 || Rules.recoveryPerCharacter < 0 ||
                 Rules.suddenDeathDangerMultiplier < 1 || Rules.precisionDangerMultiplier < 1 ||
-                Rules.precisionTarget < 1 || Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
+                Rules.echoSeconds <= 0 || Rules.echoOfferSeconds <= 0 || Rules.echoRecovery < 0 ||
+                Rules.echoPenalty < 0 || Rules.echoReward < 0 || Rules.precisionTarget < 1 || Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
                 Rules.botWpm.Length != 3 || Rules.botAccuracy == null || Rules.botAccuracy.Length != 3)
                 throw new ArgumentException("Invalid competition rules");
         }
@@ -131,11 +132,11 @@ namespace LastKey.Core
         void Step(float dt)
         {
             dt = Math.Min(dt, Remaining); Remaining = Math.Max(0, Remaining - dt);
-            if (!echoIssued && Elapsed >= Rules.roundSeconds * .55f)
+            if (EchoOffered)
             {
-                echoIssued = EchoOffered = true; EchoOfferRemaining=8;LastEvent = "ECHO: reto opcional disponible";
+                EchoOfferRemaining = Math.Max(0, EchoOfferRemaining - dt);
+                if (EchoOfferRemaining <= 0) CloseEchoOffer();
             }
-            if(EchoOffered){EchoOfferRemaining=Math.Max(0,EchoOfferRemaining-dt);if(EchoOfferRemaining<=0){EchoOffered=false;foreach(var q in Players)if(!q.EchoAccepted)q.EchoResolved=true;}}
             for (int i = 0; i < Players.Length; i++)
             {
                 var p = Players[i]; if (p.Eliminated) continue;
@@ -148,7 +149,7 @@ namespace LastKey.Core
                 if (!p.Bot) continue;
                 int botSlot=i<HumanIndex?i:i-1;
                 if (EchoOffered && !p.EchoAccepted && !p.EchoResolved && p.Danger < 50 && botSlot!=0) AcceptEcho(i);
-                if (Mode == RoundMode.Memory && Elapsed < p.MemoryRevealUntil) continue;
+                if (IsMemorizing(p)) continue;
                 p.BotCredit += dt * Rules.botWpm[botSlot] * 5 / 60;
                 while (p.BotCredit >= 1 && !p.Eliminated)
                 {
@@ -175,8 +176,18 @@ namespace LastKey.Core
                 }
             }
             if (Remaining <= 0 || Players.All(p => p.Eliminated)) EndRound();
-            else if (!directiveIssued && Elapsed >= Rules.roundSeconds * .2f)
-                BeginDirective((Directive)(1 + (Round - 1) % 3));
+            else
+            {
+                if (!directiveIssued && Elapsed >= Rules.roundSeconds * .2f)
+                    BeginDirective((Directive)(1 + (Round - 1) % 3));
+                if (!echoIssued && Elapsed >= Rules.roundSeconds * .55f)
+                {
+                    echoIssued = true;
+                    EchoOfferRemaining = Math.Max(0, Math.Min(Rules.echoOfferSeconds, Remaining - Rules.echoSeconds));
+                    EchoOffered = EchoOfferRemaining > 0;
+                    if (EchoOffered) LastEvent = "ECHO: reto opcional disponible";
+                }
+            }
         }
 
         public void BeginDirective(Directive directive)
@@ -204,16 +215,23 @@ namespace LastKey.Core
             if (player.Eliminated) LastEvent = player.Name + " fuera de esta ronda. Vuelve en la siguiente.";
         }
 
+        bool IsMemorizing(Competitor player)
+        {
+            return Mode == RoundMode.Memory && Elapsed < player.MemoryRevealUntil &&
+                (!player.EchoAccepted || player.EchoResolved);
+        }
+
         public bool Input(int index, char typed)
         {
             if (Phase != Phase.Running || index < 0 || index >= Players.Length) return false;
-            var p = Players[index]; if (p.Eliminated || (Mode == RoundMode.Memory && Elapsed < p.MemoryRevealUntil)) return false;
+            var p = Players[index]; if (p.Eliminated || IsMemorizing(p)) return false;
             bool echo = p.EchoAccepted && !p.EchoResolved;
             string target = echo ? EchoText : p.Prompt; int cursor = echo ? p.EchoCursor : p.Cursor;
             if (typed != target[cursor])
             {
                 p.Errors++; p.Combo = p.DirectiveStreak = 0; p.WordCorrect = 0;
                 IncreaseDanger(p, CurrentErrorDanger);
+                if (echo && p.Eliminated) ResolveEcho(p, false);
                 return false;
             }
             p.Correct++; p.Combo++; p.BestCombo = Math.Max(p.BestCombo, p.Combo); p.DirectiveStreak++;
@@ -244,6 +262,7 @@ namespace LastKey.Core
         {
             if (Phase != Phase.Running || !EchoOffered || index < 0 || index >= Players.Length) return false;
             var p = Players[index]; if (p.Eliminated || p.EchoAccepted || p.EchoResolved) return false;
+            if (IsMemorizing(p)) p.PausedMemoryReveal = p.MemoryRevealUntil - Elapsed;
             p.EchoAccepted = true; p.EchoRemaining = Rules.echoSeconds; p.EchoCursor = 0;
             LastEvent = p.Name + " acepta ECHO INTERCEPT"; return true;
         }
@@ -251,16 +270,43 @@ namespace LastKey.Core
         {
             if (Phase == Phase.Running && EchoOffered && index >= 0 && index < Players.Length && !Players[index].EchoAccepted) Players[index].EchoResolved = true;
         }
+        void CloseEchoOffer()
+        {
+            EchoOffered = false;
+            EchoOfferRemaining = 0;
+            foreach (var player in Players)
+                if (!player.EchoAccepted) player.EchoResolved = true;
+        }
+
         void ResolveEcho(Competitor p, bool success)
         {
+            if (!p.EchoAccepted || p.EchoResolved) return;
             p.EchoResolved = true;
-            if (success) { p.RoundScore += Rules.echoReward;p.Bonus+=Rules.echoReward; p.Danger = Math.Max(0, p.Danger - Rules.echoRecovery); }
-            else IncreaseDanger(p, Rules.echoPenalty);
-            LastEvent = p.Name + (success ? " ECHO completado +" + Rules.echoReward : " ECHO fallido +" + Rules.echoPenalty + " Danger");
+            p.EchoRemaining = 0;
+            if (p.PausedMemoryReveal > 0)
+            {
+                p.MemoryRevealUntil = Elapsed + p.PausedMemoryReveal;
+                p.PausedMemoryReveal = 0;
+            }
+            if (p.Eliminated) return;
+
+            if (success)
+            {
+                p.RoundScore += Rules.echoReward;
+                p.Bonus += Rules.echoReward;
+                p.Danger = Math.Max(0, p.Danger - Rules.echoRecovery);
+                LastEvent = p.Name + " ECHO completado +" + Rules.echoReward;
+            }
+            else
+            {
+                LastEvent = p.Name + " ECHO fallido +" + Rules.echoPenalty + " Danger";
+                IncreaseDanger(p, Rules.echoPenalty);
+            }
         }
         public void EndRound()
         {
             if (Phase != Phase.Running) return;
+            if (echoIssued) CloseEchoOffer();
             foreach (var p in Players)
             {
                 if (p.EchoAccepted && !p.EchoResolved) ResolveEcho(p, false);

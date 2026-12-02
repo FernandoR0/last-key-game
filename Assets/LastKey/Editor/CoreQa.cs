@@ -26,7 +26,7 @@ public static class CoreQa
         Check(d.AcceptEcho(0), "echo optional accept");
         foreach (char ch in Competition.EchoText) d.Input(0, ch);
         Check(d.Players[0].EchoResolved && d.Players[0].RoundScore >= d.Rules.echoReward, "echo success reward");
-        var e = Game(); e.Tick(34); e.AcceptEcho(0); e.Tick(13);
+        var e = Game(); e.Tick(34); e.AcceptEcho(0); e.Tick(e.Rules.echoSeconds + .1f);
         Check(e.Players[0].EchoResolved && Math.Abs(e.Players[0].Danger - e.Rules.echoPenalty) < .01, "echo timeout penalty");
         var f = Game(new Rules { rounds = 2, roundSeconds = 10 }); f.Input(0, f.Text[0]); f.EndRound(); int total = f.Players[0].TotalScore;
         f.EndRound(); Check(f.Players[0].TotalScore == total, "results cannot double count score");

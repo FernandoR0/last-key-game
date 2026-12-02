@@ -104,6 +104,50 @@ static class Program
         }
     }
 
+    static void TestEcho()
+    {
+        var memory = new Competition(new Rules { memoryRevealSeconds = 35 });
+        memory.StartRound(RoundMode.Memory);
+        memory.Tick(34);
+        var human = memory.Players[0];
+        Check(memory.Elapsed < human.MemoryRevealUntil && memory.AcceptEcho(0), "accept ECHO during Memory reveal");
+        human.Danger = 45;
+        memory.Tick(2);
+        foreach (char ch in Competition.EchoText) memory.Input(0, ch);
+        float expected = 45 - Competition.EchoText.Length * memory.Rules.recoveryPerCharacter - memory.Rules.echoRecovery;
+        Check(human.EchoResolved && human.Bonus == memory.Rules.echoReward &&
+            Math.Abs(human.Danger - expected) < .01f, "ECHO is writable during Memory and rewards once");
+        Check(human.Cursor == 0 && !memory.Input(0, memory.Text[0]) && !memory.AcceptEcho(0),
+            "ECHO restores the unused reveal and cannot be accepted twice");
+        memory.Tick(1.2f);
+        Check(memory.Input(0, memory.Text[0]), "Memory resumes after restored reveal");
+        Check(!memory.Players[1].EchoAccepted && memory.Players.Skip(2).All(p => p.EchoAccepted && p.EchoCursor > 0),
+            "bots can type ECHO during their Memory reveal");
+
+        var pending = Game();
+        pending.Tick(34);
+        pending.AcceptEcho(0);
+        pending.Input(0, '#');
+        Check(!pending.Players[0].EchoResolved && pending.Players[0].EchoCursor == 0, "ECHO typo can be retried");
+        pending.EndRound();
+        pending.EndRound();
+        Check(pending.Players[0].EchoResolved && !pending.EchoOffered &&
+            pending.Players[0].Danger == pending.Rules.errorDanger + pending.Rules.echoPenalty,
+            "round end resolves an accepted ECHO once");
+
+        var eliminated = Game();
+        eliminated.Tick(34);
+        eliminated.AcceptEcho(0);
+        eliminated.Players[0].Danger = 99;
+        eliminated.Input(0, '#');
+        Check(eliminated.Players[0].Eliminated && eliminated.Players[0].EchoResolved &&
+            eliminated.Players[0].Bonus == 0, "elimination ends ECHO without awarding points");
+
+        var shortRound = Game(new Rules { roundSeconds = 20 });
+        shortRound.Tick(12);
+        Check(!shortRound.EchoOffered, "ECHO is skipped when the full challenge no longer fits");
+    }
+
     static void Main()
     {
         var g = Game();
@@ -123,7 +167,7 @@ static class Program
         Check(d.AcceptEcho(0), "echo optional accept");
         foreach (char ch in Competition.EchoText) d.Input(0, ch);
         Check(d.Players[0].EchoResolved && d.Players[0].RoundScore >= d.Rules.echoReward, "echo success reward");
-        var e = Game(); e.Tick(34); e.AcceptEcho(0); e.Tick(13);
+        var e = Game(); e.Tick(34); e.AcceptEcho(0); e.Tick(e.Rules.echoSeconds + .1f);
         Check(e.Players[0].EchoResolved && Math.Abs(e.Players[0].Danger - e.Rules.echoPenalty) < .01, "echo timeout penalty");
         var f = Game(new Rules { rounds = 2, roundSeconds = 10 }); f.Input(0, f.Text[0]); f.EndRound(); int total = f.Players[0].TotalScore;
         f.EndRound(); Check(f.Players[0].TotalScore == total, "results cannot double count score");
@@ -144,6 +188,7 @@ static class Program
         combo.Input(0,combo.Text[combo.Players[0].Cursor]);Check(combo.Players[0].RoundScore-previous>=2,"clean combo multiplies score");
         TestDirectives();
         TestDanger();
+        TestEcho();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }
 }
