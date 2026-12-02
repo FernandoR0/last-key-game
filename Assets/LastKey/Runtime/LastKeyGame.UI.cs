@@ -20,7 +20,6 @@ public sealed partial class LastKeyGame {
  Sprite Gradient(bool light){var tex=new Texture2D(light?128:1,light?1:128,TextureFormat.RGBA32,false);tex.wrapMode=TextureWrapMode.Clamp;for(int i=0;i<128;i++){float t=i/127f;var c=light?paper:Color.black;c.a=light?1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.80f,t)):(t<.18f?Mathf.Lerp(.8f,.10f,t/.18f):t>.65f?Mathf.Lerp(.08f,.44f,(t-.65f)/.35f):.08f);if(light)tex.SetPixel(i,0,c);else tex.SetPixel(0,i,c);}tex.Apply();return Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,.5f));}
  Sprite Pill(){var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);tex.wrapMode=TextureWrapMode.Clamp;for(int y=0;y<64;y++)for(int x=0;x<64;x++){float a=Mathf.Clamp01(32-Vector2.Distance(new Vector2(x+.5f,y+.5f),new Vector2(32,32)));tex.SetPixel(x,y,new Color(1,1,1,a));}tex.Apply();return Sprite.Create(tex,new Rect(0,0,64,64),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(31,31,31,31));}
  Image Rule(string name,float x,float y,float w,Color color,Transform parent){return Panel(name,x,y,w,2,color,parent).GetComponent<Image>();}
- void Backdrop(bool light){var bg=Panel("Soft background",0,0,1920,1080,Color.white,menu).GetComponent<Image>();bg.sprite=light?lightWash:darkWash;}
  Button ActionButton(string text,float x,float y,float w,Action action,Transform parent=null,Color? background=null,bool quiet=false){var host=Panel(text,x,y,w,66,quiet?new Color(1,1,1,.001f):background??new Color(.17f,.35f,.41f),parent??menu);var image=host.GetComponent<Image>();image.raycastTarget=true;if(!quiet){image.sprite=pill;image.type=Image.Type.Sliced;}var button=host.AddComponent<Button>();var colors=button.colors;colors.highlightedColor=new Color(.85f,.95f,.96f);colors.selectedColor=colors.highlightedColor;colors.pressedColor=new Color(.60f,.8f,.82f);colors.disabledColor=new Color(.5f,.5f,.5f,.5f);button.colors=colors;
   var label=Text("Text",text,quiet?0:22,11,w-(quiet?0:44),44,25,quiet?ink:Color.white,host.transform,quiet?TextAlignmentOptions.Left:TextAlignmentOptions.Center);label.fontStyle=FontStyles.Normal;host.AddComponent<InterfaceFocusCue>().Label=label;
   button.onClick.AddListener(()=>{Sound.Cue("ui");action();});return button;
@@ -34,7 +33,7 @@ public sealed partial class LastKeyGame {
   var root=new GameObject("Minimal competition interface",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));Canvas=root.GetComponent<Canvas>();Canvas.renderMode=RenderMode.ScreenSpaceOverlay;var scaler=root.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1920,1080);scaler.matchWidthOrHeight=.5f;
   if(EventSystem.current==null)new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
   menu=Panel("Screen",0,0,1920,1080,Color.clear).transform;
-  intro=Panel("Countdown",0,0,1920,1080,Color.clear);caption=Text("Countdown text","",750,390,420,220,104,Color.white,intro.transform,TextAlignmentOptions.Center);
+  intro=Panel("Countdown",0,0,1920,1080,Color.clear);caption=Text("Countdown text","",660,390,600,220,96,Color.white,intro.transform,TextAlignmentOptions.Center);caption.font=Display;caption.fontStyle=FontStyles.Bold;caption.characterSpacing=8;MenuTheme.GlowText(caption,MenuTheme.Accent);
   hud=Panel("Gameplay HUD",0,0,1920,1080,Color.clear);var shade=Panel("Readability gradient",0,0,1920,1080,Color.white,hud.transform).GetComponent<Image>();shade.sprite=darkWash;
   top=Text("Round","",68,108,440,36,23,softWhite,hud.transform);for(int i=0;i<5;i++)roundMarks[i]=Rule("Round "+i,68+i*44,158,36,softWhite,hud.transform);
   clockText=Text("Time","",810,47,300,65,48,Color.white,hud.transform,TextAlignmentOptions.Center);Text("Time label","Tiempo restante",810,112,300,30,19,softWhite,hud.transform,TextAlignmentOptions.Center);
@@ -50,56 +49,103 @@ public sealed partial class LastKeyGame {
   string[] names={"Velocidad","Precisión","Errores"};TMP_Text[] values=new TMP_Text[3];for(int i=0;i<3;i++){float x=445+i*190;Text(names[i]+" label",names[i],x,912,180,30,20,softWhite,hud.transform);values[i]=Text(names[i],"",x,949,185,56,33,Color.white,hud.transform);}speedText=values[0];accuracyText=values[1];errorText=values[2];
   totalText=Text("Total","",70,1020,1150,35,19,softWhite,hud.transform);dangerLabel=Text("Danger label","",1550,937,300,38,22,softWhite,hud.transform);Rule("Danger track",1550,991,300,new Color(1,1,1,.2f),hud.transform);danger=Rule("Danger fill",1550,991,1,cyan,hud.transform);Text("Controls","<size=17>Tab elegir    Enter confirmar    Esc pausa</size>",1400,1020,450,34,17,softWhite,hud.transform,TextAlignmentOptions.Right);
   var notice=Panel("Transient notice",650,210,720,68,Color.clear,hud.transform);announceGroup=notice.AddComponent<CanvasGroup>();announcement=Text("Notice","",0,0,720,68,31,cyan,notice.transform,TextAlignmentOptions.Center);announceGroup.alpha=0;
-  chrome=Panel("Brand and controls",0,0,1920,1080,Color.clear);Text("Brand","LAST KEY",70,49,320,49,32,Color.white,chrome.transform);Icon(1730,ToggleSound,true);Icon(1800,()=>{if(Flow==ExperienceState.Gameplay)Switch(ExperienceState.Paused);else if(Flow==ExperienceState.Paused)Switch(ExperienceState.Gameplay);},false);
+  chrome=Panel("Brand and controls",0,0,1920,1080,Color.clear);var brand=Text("Brand","LAST KEY",70,49,320,49,30,Color.white,chrome.transform);brand.font=Display;brand.fontStyle=FontStyles.Bold;brand.characterSpacing=6;Icon(1730,ToggleSound,true);Icon(1800,()=>{if(Flow==ExperienceState.Gameplay)Switch(ExperienceState.Paused);else if(Flow==ExperienceState.Paused)Switch(ExperienceState.Gameplay);},false);
   CreateSoundPopup();
  }
- void Header(string title,string subtitle){Text("Page title",title,130,188,1620,100,58,ink,menu);Text("Page subtitle",subtitle,134,294,1600,75,25,muted,menu);}
  void Switch(ExperienceState state){
   bool resume=Flow==ExperienceState.Paused&&state==ExperienceState.Gameplay;Flow=state;Music.SetFlow(state,resume);StateTime=0;
   soundPopup.SetActive(false);foreach(Transform child in menu){child.gameObject.SetActive(false);Destroy(child.gameObject);}hud.SetActive(state==ExperienceState.Gameplay);intro.SetActive(state==ExperienceState.RoundIntro||state==ExperienceState.Countdown);menu.gameObject.SetActive(!hud.activeSelf&&!intro.activeSelf);chrome.SetActive(state!=ExperienceState.RoundIntro&&state!=ExperienceState.Countdown);Sound.Menu(state!=ExperienceState.Gameplay);
-  var chromeColor=state==ExperienceState.Gameplay?Color.white:ink;chrome.GetComponentInChildren<TMP_Text>().color=chromeColor;var controlColor=state==ExperienceState.ModeSelect||state==ExperienceState.RoundResult||state==ExperienceState.FinalResult?ink:Color.white;foreach(var icon in chrome.GetComponentsInChildren<Button>(true)){icon.gameObject.SetActive(icon.name!="Pause"||state==ExperienceState.Gameplay||state==ExperienceState.Paused);var bg=icon.GetComponent<Image>();bg.color=new Color(controlColor.r,controlColor.g,controlColor.b,.08f);foreach(var stroke in icon.GetComponentsInChildren<Image>())if(stroke!=bg)stroke.color=controlColor;}
+  // Menus are dark now, so brand and corner icons stay white in every state.
+  chrome.GetComponentInChildren<TMP_Text>().color=Color.white;foreach(var icon in chrome.GetComponentsInChildren<Button>(true)){icon.gameObject.SetActive(icon.name!="Pause"||state==ExperienceState.Gameplay||state==ExperienceState.Paused);var bg=icon.GetComponent<Image>();bg.color=new Color(1,1,1,.08f);foreach(var stroke in icon.GetComponentsInChildren<Image>())if(stroke!=bg)stroke.color=Color.white;}
   switch(state){
-   case ExperienceState.Boot:Backdrop(true);Header("LAST KEY","Preparando la competencia");break;
-   case ExperienceState.Loading:Backdrop(true);Cameras.Gameplay(true);Header("Cada tecla cuenta.","Cargando personajes, arena y pruebas");Rule("Loading track",135,485,650,new Color(.7f,.79f,.82f),menu);loading=Rule("Loading fill",135,485,650,new Color(.17f,.46f,.5f),menu);loading.sprite=Sprite.Create(Texture2D.whiteTexture,new Rect(0,0,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height),new Vector2(.5f,.5f));loading.type=Image.Type.Filled;loading.fillMethod=Image.FillMethod.Horizontal;loading.fillAmount=0;break;
-   case ExperienceState.MainMenu:
-    Cameras.Portrait(HumanIndex,true);Backdrop(true);Text("Main title","Tu próxima\nronda.",130,268,780,285,104,ink,menu);Text("Pitch","Cuatro participantes. "+rules.rounds+" rondas.\nGana quien acumule más puntos.",136,535,720,112,31,muted,menu);Button("Modos de juego",136,700,440,OpenModeSelect,menu);Text("Game controls","Tab para elegir · Enter para confirmar",137,820,700,55,23,muted,menu);break;
-   case ExperienceState.ModeSelect:
-    Cameras.Portrait(HumanIndex,true);Backdrop(true);Panel("Mode page",0,0,1920,1080,new Color(paper.r,paper.g,paper.b,.88f),menu);Header("Elige tu prueba.","Una competencia de mecanografía. Velocidad, precisión y puntos.");
+   case ExperienceState.Boot:MenuFrame("LAST KEY","Preparando la competencia",veil:1.3f);break;
+   case ExperienceState.Loading:
+    Cameras.Gameplay(true);MenuFrame("LAST KEY","Cargando personajes, arena y pruebas",veil:1.3f);MenuNote("Loading line","Cada tecla cuenta.",470,30,MenuTheme.Glow).font=Display;
+    DisplayText("Loading label","SINCRONIZANDO ARENA",660,528,400,24,14,MenuTheme.Accent,menu,TextAlignmentOptions.Left,5);var percent=DisplayText("Loading percent","00%",1060,528,200,24,14,MenuTheme.Glow,menu,TextAlignmentOptions.Right,3);
+    Panel("Loading track",660,560,600,4,Alpha(MenuTheme.Frame,.3f),menu);loading=Panel("Loading fill",660,560,600,4,MenuTheme.Accent,menu).GetComponent<Image>();loading.sprite=Sprite.Create(Texture2D.whiteTexture,new Rect(0,0,Texture2D.whiteTexture.width,Texture2D.whiteTexture.height),new Vector2(.5f,.5f));loading.type=Image.Type.Filled;loading.fillMethod=Image.FillMethod.Horizontal;loading.fillAmount=0;
+    Diamond("Loading cap",660,562,8,MenuTheme.Accent,menu);Diamond("Loading cap",1260,562,8,Alpha(MenuTheme.Frame,.8f),menu);menuFx.Progress=loading;menuFx.ProgressText=percent;
+    FrameRule(menuCx,menuW,630,false);break;
+   case ExperienceState.MainMenu:{
+    Cameras.Portrait(HumanIndex,true);var title=MenuFrame("LAST KEY","Tu próxima ronda  ·  Cuatro participantes  ·  "+rules.rounds+" rondas",titleSize:118);title.name="Main title";
+    MenuOption("Modos de juego",350,OpenModeSelect);MenuOption("Sonido",412,ToggleSound);
+#if !UNITY_WEBGL
+    MenuOption("Salir",474,Application.Quit);MenuNote("Pitch","Gana quien acumule más puntos.",560,22,MenuTheme.Dim);MenuFooter(620,null);
+#else
+    MenuNote("Pitch","Gana quien acumule más puntos.",498,22,MenuTheme.Dim);MenuFooter(560,null);
+#endif
+    break;}
+   case ExperienceState.ModeSelect:{
+    Cameras.Portrait(HumanIndex,true);MenuFrame("MODOS DE JUEGO","Elige tu prueba  ·  Velocidad, precisión y puntos");
     var descriptions=new[]{"Frases naturales. La experiencia principal.","Copia de código literal, sin examen de programación.","Secuencias numéricas y registros.","Observa, recuerda y escribe.","Los errores aumentan Danger cuatro veces más."};
-    for(int i=0;i<5;i++){int selected=i;float y=392+i*98;ActionButton(ModeName((RoundMode)i),136,y,320,()=>{SelectedMode=(RoundMode)selected;OpenCharacterSelect();},menu);Text("Mode description",descriptions[i]+(i==0?"":"  ·  Beta"),490,y+10,900,64,25,ink,menu);}
-    Text("Unavailable","Chaos · próximamente",136,908,650,40,24,muted,menu);ActionButton("Volver",136,980,240,MainMenu,menu,null,true);break;
+    var detail=MenuNote("Mode description","",742,22,MenuTheme.Accent,60);
+    for(int i=0;i<5;i++){int selected=i;string beta=i==0?"":"  · Beta";MenuOption(ModeName((RoundMode)i),330+i*58,()=>{SelectedMode=(RoundMode)selected;OpenCharacterSelect();},ModeName((RoundMode)i)+"<size=60%><color=#8FA3AD>"+beta+"</color></size>",(RoundMode)i==SelectedMode,()=>detail.text=descriptions[selected]);}
+    MenuNote("Unavailable","Chaos  ·  próximamente",622,20,new Color(MenuTheme.Dim.r,MenuTheme.Dim.g,MenuTheme.Dim.b,.45f)).font=Display;
+    MenuOption("Volver",672,MainMenu);MenuFooter(820);break;}
    case ExperienceState.CharacterSelect:
-    Arena.Arrange(HumanIndex);Cameras.Portrait(HumanIndex,true);Backdrop(true);Header("Tu identidad.","Todos compiten con las mismas reglas.");
-    for(int i=0;i<4;i++){int selected=i;float y=396+i*91;Button(Aliases[i]+" — "+Names[i],136,y,640,()=>ChooseCharacter(selected),menu,i==HumanIndex?new Color(.16f,.43f,.47f):(Color?)null);}
-    Text("Specialty",Specialties[HumanIndex],138,780,670,55,27,ink,menu);Button("Continuar con "+Aliases[HumanIndex],136,866,640,ConfirmCharacter,menu);ActionButton("Volver",136,970,240,OpenModeSelect,menu,null,true);break;
+    Arena.Arrange(HumanIndex);Cameras.Portrait(HumanIndex,true);MenuFrame("TU IDENTIDAD","Todos compiten con las mismas reglas.",620,820);
+    for(int i=0;i<4;i++){int selected=i;MenuOption(Aliases[i]+" — "+Names[i],330+i*58,()=>ChooseCharacter(selected),null,i==HumanIndex);}
+    MenuNote("Specialty",Specialties[HumanIndex],574,22,MenuTheme.Accent);MenuOption("Continuar con "+Aliases[HumanIndex],628,ConfirmCharacter);MenuOption("Volver",690,OpenModeSelect);MenuFooter(780);break;
    case ExperienceState.MatchSetup:
-    Cameras.Portrait(HumanIndex,true);Backdrop(true);Header("Todo listo.",Aliases[HumanIndex]+" / "+ModeName(SelectedMode));Text("Match rules",rules.rounds+" rondas de "+rules.roundSeconds+" segundos.\n\nSuma puntos con velocidad y precisión.\nDanger al 100% te elimina de esa ronda.\nVuelves en la siguiente con tus puntos intactos.\n\nNULL introduce directivas.\nECHO ofrece retos opcionales.",136,405,850,390,30,ink,menu);Button("Comenzar competencia",136,862,610,BeginIntro,menu);ActionButton("Volver",136,970,240,OpenCharacterSelect,menu,null,true);break;
+    Cameras.Portrait(HumanIndex,true);MenuFrame("TODO LISTO",Aliases[HumanIndex]+"  ·  "+ModeName(SelectedMode));
+    MenuNote("Match rules",rules.rounds+" rondas de "+rules.roundSeconds+" segundos.\nSuma puntos con velocidad y precisión.\nDanger al 100% te elimina de esa ronda; vuelves en la siguiente con tus puntos intactos.\nNULL introduce directivas.  ECHO ofrece retos opcionales.",330,22,MenuTheme.Glow,220).lineSpacing=18;
+    MenuOption("Comenzar competencia",585,BeginIntro);MenuOption("Volver",647,OpenCharacterSelect);MenuFooter(740);break;
    case ExperienceState.Countdown:Sound.Cue("round");break;
    case ExperienceState.RoundResult:DrawResults(false);Sound.Cue("round");break;
    case ExperienceState.FinalResult:DrawResults(true);Sound.Cue("victory");break;
    case ExperienceState.Paused:
-    Backdrop(true);Header("Tómate un momento.","La competencia está en pausa.");Button("Continuar",136,455,500,()=>Switch(ExperienceState.Gameplay),menu);ActionButton("Volumen",136,560,500,ToggleSound,menu,null,true);ActionButton("Menú principal",136,655,500,MainMenu,menu,null,true);break;
+    MenuFrame("PAUSA","La competencia está en pausa. El tiempo no avanza.");MenuOption("Continuar",340,()=>Switch(ExperienceState.Gameplay));MenuOption("Volumen",402,ToggleSound);MenuOption("Menú principal",464,MainMenu);MenuFooter(560,"Continuar");break;
   }
-  FocusFirst(menu);
+  FocusMenu(menu);
  }
  void DrawResults(bool final){
-  var winner=Game.Winners()[0];Cameras.Results(Array.IndexOf(Game.Players,winner),final);Backdrop(true);Panel("Results paper",0,0,1920,1080,new Color(paper.r,paper.g,paper.b,.92f),menu);Header(final?(Game.Winners().Length>1?"Empate · THE LAST KEY":"THE LAST KEY"):"Cada punto permanece.",final?string.Join(" / ",Game.Winners().Select(p=>p.Name))+" · Mayor puntuación acumulada":"Ronda "+Game.Round+" completada · Conservas tus puntos");
-  float[] columns={138,250,720,1035,1320};string[] labels={"Posición","Participante","Esta ronda","Total acumulado","Precisión"};for(int i=0;i<labels.Length;i++)Text("Table heading",labels[i],columns[i],416,i==1?400:280,40,23,muted,menu);
-  var ranking=Game.Ranking();for(int i=0;i<ranking.Length;i++){var p=ranking[i];float y=483+i*84;Color color=p.Bot?ink:new Color(.12f,.44f,.48f);Rule("Row",136,y-15,1430,new Color(.35f,.5f,.56f,.22f),menu);var cells=new[]{(i+1).ToString(),p.Name+(p.Bot?"":"  ·  Tú"),Points(p.RoundScore),Points(p.TotalScore),p.Accuracy.ToString("0.0")+"%"};for(int c=0;c<cells.Length;c++)Text("Result cell",cells[c],columns[c],y,c==1?400:270,50,31,color,menu);if(p.Eliminated)Text("Round elimination","Fuera solo de esta ronda",250,y+43,780,28,18,muted,menu);}
-  Text("Winner rule",final?"La puntuación acumulada decide el resultado.":"El ganador se decide al finalizar todas las rondas.",138,870,1150,55,25,muted,menu);Button(final?"Volver a jugar":"Siguiente ronda",136,954,520,final?Rematch:(Action)BeginIntro,menu);ActionButton("Menú principal",740,954,500,MainMenu,menu,null,true);
+  var winner=Game.Winners()[0];Cameras.Results(Array.IndexOf(Game.Players,winner),final);
+  MenuFrame(final?(Game.Winners().Length>1?"EMPATE · THE LAST KEY":"THE LAST KEY"):"RONDA "+Game.Round+" COMPLETADA",final?string.Join(" / ",Game.Winners().Select(p=>p.Name))+"  ·  Mayor puntuación acumulada":"Cada punto permanece  ·  Conservas tus puntos",960,1500);
+  float[] columns={247,359,829,1144,1429};string[] labels={"Posición","Participante","Esta ronda","Total acumulado","Precisión"};for(int i=0;i<labels.Length;i++){var head=Text("Table heading",labels[i],columns[i],322,i==1?400:280,34,19,MenuTheme.Dim,menu);head.font=Display;head.characterSpacing=2;}
+  // Each participant sits on a glass plate; the player's row is washed in accent and the leader gets an amber marker.
+  var ranking=Game.Ranking();for(int i=0;i<ranking.Length;i++){
+   var p=ranking[i];float y=380+i*76;Color color=p.Bot?MenuTheme.Glow:MenuTheme.Accent;
+   var plate=Panel("Result row",245,y-14,1430,68,Alpha(MenuTheme.Deep,p.Bot?.55f:.9f),menu);var plateImage=plate.GetComponent<Image>();plateImage.sprite=MenuTheme.Chamfer(10);plateImage.type=Image.Type.Sliced;
+   if(!p.Bot){var wash=Panel("Row highlight",0,0,1430,68,Alpha(MenuTheme.Accent,.14f),plate.transform).GetComponent<Image>();wash.sprite=MenuTheme.Ramp(false);Panel("Row marker",0,12,3,44,MenuTheme.Accent,plate.transform);}
+   if(i==0)Panel("Leader marker",1427,12,3,44,MenuTheme.Amber,plate.transform);
+   var cells=new[]{(i+1).ToString("00"),p.Name+(p.Bot?"":"  ·  Tú"),Points(p.RoundScore),Points(p.TotalScore),p.Accuracy.ToString("0.0")+"%"};
+   for(int c=0;c<cells.Length;c++){var cell=Text("Result cell",cells[c],columns[c]-245,14,c==1?400:270,44,28,c==0&&i==0?MenuTheme.Amber:color,plate.transform);if(c==0||c==3)cell.font=Display;}
+   if(p.Eliminated)Text("Round elimination","Fuera solo de esta ronda",114,47,780,20,15,MenuTheme.Amber,plate.transform);
+   Reveal(plate,.15f+i*.07f,new Vector2(-30,0));
+  }
+  MenuNote("Winner rule",final?"La puntuación acumulada decide el resultado.":"El ganador se decide al finalizar todas las rondas.",700,21,MenuTheme.Dim);
+  MenuOption(final?"Volver a jugar":"Siguiente ronda",752,final?Rematch:(Action)BeginIntro,width:640);MenuOption("Menú principal",814,MainMenu,width:640);MenuFooter(900,null);
  }
  bool NavigateInterface(){
   if(soundPopup.activeSelf&&Input.GetKeyDown(KeyCode.Escape)){CloseSound();return true;}
-  if(Input.GetKeyDown(KeyCode.Tab)&&(menu.gameObject.activeSelf||soundPopup.activeSelf)){
-   var parent=soundPopup.activeSelf?soundPopup.transform:Canvas.transform;var selectables=parent.GetComponentsInChildren<Selectable>().Where(s=>s.gameObject.activeInHierarchy&&s.IsInteractable()).ToArray();if(selectables.Length==0)return false;int current=Array.FindIndex(selectables,s=>s.gameObject==EventSystem.current.currentSelectedGameObject);int step=Input.GetKey(KeyCode.LeftShift)?-1:1;EventSystem.current.SetSelectedGameObject(selectables[(current+step+selectables.Length)%selectables.Length].gameObject);
+  bool menuUp=menu.gameObject.activeSelf||soundPopup.activeSelf;if(!menuUp)return false;
+  var scope=soundPopup.activeSelf?soundPopup.transform:menu;
+  // Esc goes back on screens that offer "Volver"; pause keeps its own Esc handling in Update.
+  if(!soundPopup.activeSelf&&Flow!=ExperienceState.Paused&&Input.GetKeyDown(KeyCode.Escape)){var back=menu.GetComponentsInChildren<Button>().FirstOrDefault(b=>b.name=="Volver"&&b.IsInteractable());if(back!=null){back.onClick.Invoke();return true;}}
+  var current=EventSystem.current.currentSelectedGameObject;bool lost=current==null||!current.activeInHierarchy||!current.transform.IsChildOf(scope);
+  if(lost&&(Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.DownArrow)||Input.GetKeyDown(KeyCode.Tab))){FocusMenu(scope);return false;}
+  if(Input.GetKeyDown(KeyCode.Tab)){
+   var selectables=scope.GetComponentsInChildren<Selectable>().Where(s=>s.gameObject.activeInHierarchy&&s.IsInteractable()).ToArray();if(selectables.Length==0)return false;int index=Array.FindIndex(selectables,s=>s.gameObject==current);int step=Input.GetKey(KeyCode.LeftShift)?-1:1;EventSystem.current.SetSelectedGameObject(selectables[(index+step+selectables.Length)%selectables.Length].gameObject);
   }
   return false;
  }
- void FocusFirst(Transform parent){var selectable=parent.GetComponentsInChildren<Selectable>().FirstOrDefault(s=>s.gameObject.activeInHierarchy&&s.IsInteractable());EventSystem.current.SetSelectedGameObject(selectable==null?null:selectable.gameObject);}
- void CreateSoundPopup(){soundPopup=Panel("Sound settings",0,0,1920,1080,new Color(.05f,.13f,.19f,.6f));soundPopup.GetComponent<Image>().raycastTarget=true;var card=Panel("Sound card",590,270,740,540,paper,soundPopup.transform);card.GetComponent<Image>().sprite=pill;card.GetComponent<Image>().type=Image.Type.Sliced;Text("Sound heading","Sonido",60,45,620,80,48,ink,card.transform);VolumeSlider(card.transform,"Volumen general",60,155,620,AudioListener.volume,value=>{AudioListener.volume=value;PlayerPrefs.SetFloat("LAST_KEY_MASTER_VOLUME",value);masterPercent.text=Mathf.RoundToInt(value*100)+"%";},out masterPercent);VolumeSlider(card.transform,"Música",60,280,620,Music.Volume,value=>{Music.SetVolume(value);musicPercent.text=Mathf.RoundToInt(value*100)+"%";},out musicPercent);ActionButton("Volver",60,420,620,CloseSound,card.transform);soundPopup.SetActive(false);}
- void VolumeSlider(Transform parent,string title,float x,float y,float width,float value,Action<float> changed,out TMP_Text percent){var root=Panel(title,x,y,width,95,Color.clear,parent);Text(title+" label",title,0,0,width-100,38,26,ink,root.transform);percent=Text(title+" percent",Mathf.RoundToInt(value*100)+"%",width-100,0,100,38,25,muted,root.transform,TextAlignmentOptions.Right);var slider=root.AddComponent<Slider>();slider.minValue=0;slider.maxValue=1;slider.direction=Slider.Direction.LeftToRight;Panel("Track",0,64,width,5,new Color(.72f,.80f,.83f),root.transform);var fillArea=Panel("Fill area",0,62,width,9,Color.clear,root.transform);var fill=Panel("Fill",0,0,width,9,new Color(.17f,.46f,.50f),fillArea.transform).GetComponent<RectTransform>();fill.anchorMin=Vector2.zero;fill.anchorMax=Vector2.one;fill.offsetMin=fill.offsetMax=Vector2.zero;slider.fillRect=fill;var handleArea=Panel("Handle area",0,56,width,23,Color.clear,root.transform);var handle=Panel("Handle",0,0,23,23,new Color(.17f,.46f,.50f),handleArea.transform);handle.GetComponent<Image>().sprite=pill;handle.GetComponent<Image>().raycastTarget=true;var rect=handle.GetComponent<RectTransform>();rect.pivot=new Vector2(.5f,.5f);rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);rect.anchoredPosition=Vector2.zero;rect.sizeDelta=new Vector2(23,0);slider.handleRect=rect;slider.targetGraphic=handle.GetComponent<Image>();root.GetComponent<Image>().raycastTarget=true;slider.SetValueWithoutNotify(value);slider.onValueChanged.AddListener(v=>changed(v));}
- void ToggleSound(){if(soundPopup.activeSelf){CloseSound();return;}soundPausedGame=Flow==ExperienceState.Gameplay;if(soundPausedGame)Switch(ExperienceState.Paused);soundPopup.SetActive(true);soundPopup.transform.SetAsLastSibling();masterPercent.text=Mathf.RoundToInt(AudioListener.volume*100)+"%";musicPercent.text=Mathf.RoundToInt(Music.Volume*100)+"%";FocusFirst(soundPopup.transform);}
- void CloseSound(){soundPopup.SetActive(false);PlayerPrefs.Save();if(soundPausedGame){soundPausedGame=false;Switch(ExperienceState.Gameplay);}else FocusFirst(menu);}
+ void CreateSoundPopup(){
+  soundPopup=Panel("Sound settings",0,0,1920,1080,new Color(0,.01f,.02f,.66f));soundPopup.GetComponent<Image>().raycastTarget=true;
+  // Same glass language as the menu panel: cut corners, top sheen, thin edge and an accent notch.
+  var card=Panel("Sound card",590,270,740,540,Alpha(MenuTheme.Deep,.97f),soundPopup.transform);var cardImage=card.GetComponent<Image>();cardImage.sprite=MenuTheme.Chamfer(22);cardImage.type=Image.Type.Sliced;
+  var cardSheen=Panel("Card sheen",0,0,740,540,Alpha(MenuTheme.Glow,.07f),card.transform).GetComponent<Image>();cardSheen.sprite=MenuTheme.Sheen();Stretch(cardSheen.gameObject);
+  var cardEdge=Panel("Card edge",0,0,740,540,Alpha(MenuTheme.Frame,.8f),card.transform).GetComponent<Image>();cardEdge.sprite=MenuTheme.Chamfer(22,1.5f);cardEdge.type=Image.Type.Sliced;Stretch(cardEdge.gameObject);
+  Panel("Card notch",300,-1,140,3,MenuTheme.Accent,card.transform);
+  DisplayText("Sound tag","AJUSTES  //  AUDIO",60,32,620,22,13,MenuTheme.Accent,card.transform,TextAlignmentOptions.Center,8);
+  var divider=Panel("Card rule",60,134,620,1,Alpha(MenuTheme.Frame,.9f),card.transform).GetComponent<Image>();divider.sprite=MenuTheme.Ramp(true);
+  Reveal(card,0,new Vector2(0,22),.4f);
+  var heading=Text("Sound heading","SONIDO",60,56,620,70,46,MenuTheme.Glow,card.transform,TextAlignmentOptions.Center);heading.font=Display;heading.fontStyle=FontStyles.Bold;heading.characterSpacing=10;MenuTheme.GlowText(heading,MenuTheme.Accent);
+  var master=VolumeSlider(card.transform,"Volumen general",60,155,620,AudioListener.volume,value=>{AudioListener.volume=value;PlayerPrefs.SetFloat("LAST_KEY_MASTER_VOLUME",value);masterPercent.text=Mathf.RoundToInt(value*100)+"%";},out masterPercent);
+  var music=VolumeSlider(card.transform,"Música",60,280,620,Music.Volume,value=>{Music.SetVolume(value);musicPercent.text=Mathf.RoundToInt(value*100)+"%";},out musicPercent);
+  var back=MenuOption("Volver",420,CloseSound,parent:card.transform,width:620,cx:370);LinkVertical(new Selectable[]{master,music,back});soundPopup.SetActive(false);
+ }
+ Slider VolumeSlider(Transform parent,string title,float x,float y,float width,float value,Action<float> changed,out TMP_Text percent){var root=Panel(title,x,y,width,95,Color.clear,parent);Text(title+" label",title,0,0,width-100,38,26,MenuTheme.Glow,root.transform);percent=Text(title+" percent",Mathf.RoundToInt(value*100)+"%",width-100,0,100,38,25,MenuTheme.Dim,root.transform,TextAlignmentOptions.Right);percent.font=Display;var slider=root.AddComponent<Slider>();slider.minValue=0;slider.maxValue=1;slider.direction=Slider.Direction.LeftToRight;var colors=slider.colors;colors.highlightedColor=colors.selectedColor=MenuTheme.Glow;colors.normalColor=MenuTheme.Accent;slider.colors=colors;Panel("Track",0,64,width,5,new Color(MenuTheme.Frame.r,MenuTheme.Frame.g,MenuTheme.Frame.b,.35f),root.transform);for(int tick=0;tick<=10;tick++)Panel("Tick",tick*(width-1)/10f,76,1,tick%5==0?8:4,Alpha(MenuTheme.Frame,tick%5==0?.6f:.3f),root.transform);var fillArea=Panel("Fill area",0,62,width,9,Color.clear,root.transform);var fill=Panel("Fill",0,0,width,9,MenuTheme.Accent,fillArea.transform).GetComponent<RectTransform>();fill.anchorMin=Vector2.zero;fill.anchorMax=Vector2.one;fill.offsetMin=fill.offsetMax=Vector2.zero;slider.fillRect=fill;var handleArea=Panel("Handle area",0,56,width,23,Color.clear,root.transform);var handle=Panel("Handle",0,0,23,23,Color.white,handleArea.transform);handle.GetComponent<Image>().sprite=pill;handle.GetComponent<Image>().raycastTarget=true;var rect=handle.GetComponent<RectTransform>();rect.pivot=new Vector2(.5f,.5f);rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);rect.anchoredPosition=Vector2.zero;rect.sizeDelta=new Vector2(23,0);slider.handleRect=rect;slider.targetGraphic=handle.GetComponent<Image>();root.GetComponent<Image>().raycastTarget=true;slider.SetValueWithoutNotify(value);slider.onValueChanged.AddListener(v=>changed(v));return slider;}
+ void ToggleSound(){if(soundPopup.activeSelf){CloseSound();return;}soundPausedGame=Flow==ExperienceState.Gameplay;if(soundPausedGame)Switch(ExperienceState.Paused);soundPopup.SetActive(true);soundPopup.transform.SetAsLastSibling();masterPercent.text=Mathf.RoundToInt(AudioListener.volume*100)+"%";musicPercent.text=Mathf.RoundToInt(Music.Volume*100)+"%";FocusMenu(soundPopup.transform);}
+ void CloseSound(){soundPopup.SetActive(false);PlayerPrefs.Save();if(soundPausedGame){soundPausedGame=false;Switch(ExperienceState.Gameplay);}else FocusMenu(menu);}
  public void Refresh(){
   if(Game==null||top==null)return;var p=Game.Players[HumanIndex];var ranking=Game.Ranking();bool isRound=Flow==ExperienceState.Gameplay;
   top.text=ModeName(SelectedMode)+"   Ronda "+Game.Round+" de "+rules.rounds;int remaining=Mathf.Max(0,Mathf.CeilToInt(Game.Remaining));clockText.text=(remaining/60).ToString("00")+":"+(remaining%60).ToString("00");for(int i=0;i<roundMarks.Length;i++)roundMarks[i].color=i<Game.Round?cyan:new Color(1,1,1,.25f);
