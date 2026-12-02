@@ -13,7 +13,8 @@ namespace LastKey.Core
         public int rounds = 5;
         public float roundSeconds = 60;
         public int characterPoints = 1, wordBonus = 8, streakStep = 20, maxMultiplier = 4;
-        public float errorDanger = 8, recoveryPerCharacter = 0.35f;
+        public float errorDanger = 6, recoveryPerCharacter = .95f;
+        public float suddenDeathDangerMultiplier = 3, precisionDangerMultiplier = 2;
         public int directiveBonus = 75, cleanTarget = 25, precisionTarget = 12;
         public float speedTarget = 30, directiveSeconds = 12, memoryRevealSeconds = 4;
         public int echoReward = 150;
@@ -95,6 +96,8 @@ namespace LastKey.Core
             for(int i=0;i<4;i++)prompts[i]=new PromptManager(seed+i*101);
             Rules = rules ?? new Rules(); Content = content ?? new ContentBank(); random = new Random(seed);
             if (Rules.rounds < 1 || Rules.roundSeconds <= 0 || Rules.directiveSeconds <= 0 ||
+                Rules.errorDanger <= 0 || Rules.recoveryPerCharacter < 0 ||
+                Rules.suddenDeathDangerMultiplier < 1 || Rules.precisionDangerMultiplier < 1 ||
                 Rules.precisionTarget < 1 || Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
                 Rules.botWpm.Length != 3 || Rules.botAccuracy == null || Rules.botAccuracy.Length != 3)
                 throw new ArgumentException("Invalid competition rules");
@@ -185,6 +188,22 @@ namespace LastKey.Core
             LastEvent = "NULL: " + directive;
         }
 
+        public float CurrentErrorDanger
+        {
+            get
+            {
+                float modeMultiplier = Mode == RoundMode.SuddenDeath ? Rules.suddenDeathDangerMultiplier : 1;
+                float directiveMultiplier = ActiveDirective == Directive.PrecisionProtocol ? Rules.precisionDangerMultiplier : 1;
+                return Rules.errorDanger * Math.Max(modeMultiplier, directiveMultiplier);
+            }
+        }
+
+        void IncreaseDanger(Competitor player, float amount)
+        {
+            player.Danger = Math.Min(100, player.Danger + amount);
+            if (player.Eliminated) LastEvent = player.Name + " fuera de esta ronda. Vuelve en la siguiente.";
+        }
+
         public bool Input(int index, char typed)
         {
             if (Phase != Phase.Running || index < 0 || index >= Players.Length) return false;
@@ -194,9 +213,7 @@ namespace LastKey.Core
             if (typed != target[cursor])
             {
                 p.Errors++; p.Combo = p.DirectiveStreak = 0; p.WordCorrect = 0;
-                float penalty = Rules.errorDanger * (Mode == RoundMode.SuddenDeath ? 4 : 1) * (ActiveDirective == Directive.PrecisionProtocol ? 2 : 1);
-                p.Danger = Math.Min(100, p.Danger + penalty);
-                if (p.Eliminated) LastEvent = p.Name + " fuera de esta ronda. Vuelve en la siguiente.";
+                IncreaseDanger(p, CurrentErrorDanger);
                 return false;
             }
             p.Correct++; p.Combo++; p.BestCombo = Math.Max(p.BestCombo, p.Combo); p.DirectiveStreak++;
@@ -238,7 +255,7 @@ namespace LastKey.Core
         {
             p.EchoResolved = true;
             if (success) { p.RoundScore += Rules.echoReward;p.Bonus+=Rules.echoReward; p.Danger = Math.Max(0, p.Danger - Rules.echoRecovery); }
-            else p.Danger = Math.Min(100, p.Danger + Rules.echoPenalty);
+            else IncreaseDanger(p, Rules.echoPenalty);
             LastEvent = p.Name + (success ? " ECHO completado +" + Rules.echoReward : " ECHO fallido +" + Rules.echoPenalty + " Danger");
         }
         public void EndRound()

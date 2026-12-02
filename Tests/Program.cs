@@ -51,6 +51,59 @@ static class Program
             automatic.DirectiveRemaining > automatic.Rules.directiveSeconds - .2f, "scheduled precision opens at 20 percent of round");
     }
 
+    static int SimulateDanger(int attempts, int accuracy, bool suddenDeath, bool original)
+    {
+        float danger = 0;
+        for (int i = 0; i < attempts; i++)
+        {
+            bool correct = ((i + 1) * accuracy / 100) > (i * accuracy / 100);
+            bool precision = i >= attempts / 5 && i < attempts * 2 / 5;
+            float multiplier = original
+                ? (suddenDeath ? 4 : 1) * (precision ? 2 : 1)
+                : Math.Max(suddenDeath ? 3 : 1, precision ? 2 : 1);
+            danger = correct ? Math.Max(0, danger - (original ? .35f : .95f))
+                : Math.Min(100, danger + (original ? 8 : 6) * multiplier);
+            if (danger >= 100) return i + 1;
+        }
+        return 0;
+    }
+
+    static void TestDanger()
+    {
+        var game = Game();
+        var player = game.Players[0];
+        game.Input(0, '#');
+        Check(player.Danger == 6, "normal error adds six Danger");
+        TypeCorrect(game, 2);
+        Check(Math.Abs(player.Danger - 4.1f) < .01f, "correct characters recover Danger");
+        TypeCorrect(game, 100);
+        Check(player.Danger == 0, "Danger recovery clamps at zero");
+        player.Danger = 94;
+        game.Input(0, '#');
+        int score = player.RoundScore;
+        Check(player.Danger == 100 && !game.Input(0, game.Text[player.Cursor]) &&
+            player.RoundScore == score, "exactly 100 Danger eliminates and freezes scoring");
+        game.EndRound();
+        game.StartRound();
+        Check(player.Danger == 0 && !player.Eliminated, "Danger resets next round");
+
+        var sudden = new Competition();
+        sudden.StartRound(RoundMode.SuddenDeath);
+        sudden.BeginDirective(Directive.PrecisionProtocol);
+        sudden.Input(0, '#');
+        Check(sudden.Players[0].Danger == 18, "Sudden Death and Precision use the higher penalty");
+        foreach (var skill in new[] { (120, 80), (175, 90), (225, 97) })
+        {
+            foreach (bool rapid in new[] { false, true })
+            {
+                int before = SimulateDanger(skill.Item1, skill.Item2, rapid, true);
+                int after = SimulateDanger(skill.Item1, skill.Item2, rapid, false);
+                Console.WriteLine($"DANGER {skill.Item2}% / {skill.Item1} attempts / {(rapid ? "Sudden Death" : "Classic")}: {before} -> {after} (0 = survives)");
+                Check(before == 0 ? after == 0 : after == 0 || after > before, "simulated Danger preserves or extends survival");
+            }
+        }
+    }
+
     static void Main()
     {
         var g = Game();
@@ -79,7 +132,7 @@ static class Program
         Check(f.Players.Skip(1).All(p => p.Correct > 0), "bots type through same validation");
         var m = new Competition(); m.StartRound(RoundMode.Memory); m.Input(0, m.Text[0]); Check(m.Players[0].Correct == 0, "memory reveal prevents premature input");
         m.Tick(4.1f); m.Input(0, m.Text[0]); Check(m.Players[0].Correct == 1, "memory input after reveal");
-        var sd = new Competition(); sd.StartRound(RoundMode.SuddenDeath); sd.Input(0, '#'); Check(sd.Players[0].Danger == 32, "sudden death penalty");
+        var sd = new Competition(); sd.StartRound(RoundMode.SuddenDeath); sd.Input(0, '#'); Check(sd.Players[0].Danger == sd.Rules.errorDanger * sd.Rules.suddenDeathDangerMultiplier, "sudden death penalty");
         var h1 = Game(); var h2 = Game(); h1.Tick(15); for (int i=0; i<150; i++) h2.Tick(.1f);
         Check(h1.Players.Skip(1).Select(p=>p.Correct).SequenceEqual(h2.Players.Skip(1).Select(p=>p.Correct)), "bot simulation stable across frame subdivisions");
         var s = Game(new Rules { roundSeconds = 200 }); s.BeginDirective(Directive.SpeedCheck);
@@ -90,6 +143,7 @@ static class Program
         var combo = Game(); for(int i=0;i<22;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
         combo.Input(0,combo.Text[combo.Players[0].Cursor]);Check(combo.Players[0].RoundScore-previous>=2,"clean combo multiplies score");
         TestDirectives();
+        TestDanger();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }
 }
