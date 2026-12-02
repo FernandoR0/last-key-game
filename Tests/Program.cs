@@ -7,6 +7,50 @@ static class Program
     static int passed;
     static void Check(bool condition, string name) { if (!condition) throw new Exception(name); passed++; Console.WriteLine("PASS " + name); }
     static Competition Game(Rules r = null) { var g = new Competition(r); g.StartRound(); return g; }
+    static void TypeCorrect(Competition game, int count)
+    {
+        var human = game.Players[game.HumanIndex];
+        for (int i = 0; i < count; i++) game.Input(game.HumanIndex, human.Prompt[human.Cursor]);
+    }
+
+    static void TestDirectives()
+    {
+        foreach (var scenario in new[] { "idle", "short", "clean", "error", "eliminated" })
+        {
+            var game = Game(new Rules { precisionTarget = 6 });
+            TypeCorrect(game, 6);
+            game.BeginDirective(Directive.PrecisionProtocol);
+            if (scenario != "idle") TypeCorrect(game, scenario == "short" ? 5 : 6);
+            if (scenario == "error") game.Input(0, '#');
+            if (scenario == "eliminated") game.Players[0].Danger = 100;
+            game.Tick(game.Rules.directiveSeconds - .1f);
+            Check(!game.Players[0].DirectiveAwarded, "precision waits for full window: " + scenario);
+            game.Tick(.2f);
+            Check(game.Players[0].DirectiveAwarded == (scenario == "clean") &&
+                game.ActiveDirective == Directive.None, "precision validates input: " + scenario);
+        }
+
+        var clean = Game();
+        clean.BeginDirective(Directive.CleanStreak);
+        TypeCorrect(clean, clean.Rules.cleanTarget - 1);
+        clean.Input(0, '#');
+        TypeCorrect(clean, clean.Rules.cleanTarget - 1);
+        Check(!clean.Players[0].DirectiveAwarded, "clean streak resets on error");
+        TypeCorrect(clean, clean.Rules.cleanTarget + 1);
+        Check(clean.Players[0].Bonus == clean.Rules.directiveBonus, "clean streak awards once");
+
+        var speed = Game();
+        speed.BeginDirective(Directive.SpeedCheck);
+        TypeCorrect(speed, 29);
+        speed.Tick(12.1f);
+        Check(!speed.Players[0].DirectiveAwarded, "speed check rejects a pace below target");
+
+        var automatic = Game();
+        automatic.Tick(12.1f);
+        Check(automatic.ActiveDirective == Directive.PrecisionProtocol &&
+            automatic.DirectiveRemaining > automatic.Rules.directiveSeconds - .2f, "scheduled precision opens at 20 percent of round");
+    }
+
     static void Main()
     {
         var g = Game();
@@ -45,6 +89,7 @@ static class Program
         Check(ignored.Players[0].Danger==danger&&!ignored.AcceptEcho(0),"ignoring echo has no penalty");
         var combo = Game(); for(int i=0;i<22;i++)combo.Input(0,combo.Text[combo.Players[0].Cursor]);int previous=combo.Players[0].RoundScore;
         combo.Input(0,combo.Text[combo.Players[0].Cursor]);Check(combo.Players[0].RoundScore-previous>=2,"clean combo multiplies score");
+        TestDirectives();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }
 }

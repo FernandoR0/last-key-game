@@ -14,7 +14,7 @@ namespace LastKey.Core
         public float roundSeconds = 60;
         public int characterPoints = 1, wordBonus = 8, streakStep = 20, maxMultiplier = 4;
         public float errorDanger = 8, recoveryPerCharacter = 0.35f;
-        public int directiveBonus = 75, cleanTarget = 25;
+        public int directiveBonus = 75, cleanTarget = 25, precisionTarget = 12;
         public float speedTarget = 30, directiveSeconds = 12, memoryRevealSeconds = 4;
         public int echoReward = 150;
         public float echoRecovery = 15, echoPenalty = 15, echoSeconds = 12;
@@ -95,7 +95,7 @@ namespace LastKey.Core
             for(int i=0;i<4;i++)prompts[i]=new PromptManager(seed+i*101);
             Rules = rules ?? new Rules(); Content = content ?? new ContentBank(); random = new Random(seed);
             if (Rules.rounds < 1 || Rules.roundSeconds <= 0 || Rules.directiveSeconds <= 0 ||
-                Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
+                Rules.precisionTarget < 1 || Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
                 Rules.botWpm.Length != 3 || Rules.botAccuracy == null || Rules.botAccuracy.Length != 3)
                 throw new ArgumentException("Invalid competition rules");
         }
@@ -128,10 +128,6 @@ namespace LastKey.Core
         void Step(float dt)
         {
             dt = Math.Min(dt, Remaining); Remaining = Math.Max(0, Remaining - dt);
-            if (!directiveIssued && Elapsed >= Rules.roundSeconds * .2f)
-            {
-                directiveIssued = true; BeginDirective((Directive)(1 + (Round - 1) % 3));
-            }
             if (!echoIssued && Elapsed >= Rules.roundSeconds * .55f)
             {
                 echoIssued = EchoOffered = true; EchoOfferRemaining=8;LastEvent = "ECHO: reto opcional disponible";
@@ -169,17 +165,21 @@ namespace LastKey.Core
                     {
                         if (p.Eliminated) continue;
                         if (ActiveDirective == Directive.SpeedCheck && (p.Correct-p.DirectiveStartCorrect)/5f*60/Rules.directiveSeconds >= Rules.speedTarget) AwardDirective(p);
-                        if (ActiveDirective == Directive.PrecisionProtocol && p.Errors == p.DirectiveStartErrors) AwardDirective(p);
+                        if (ActiveDirective == Directive.PrecisionProtocol && p.Errors == p.DirectiveStartErrors &&
+                            p.Correct - p.DirectiveStartCorrect >= Rules.precisionTarget) AwardDirective(p);
                     }
                     ActiveDirective = Directive.None;
                 }
             }
             if (Remaining <= 0 || Players.All(p => p.Eliminated)) EndRound();
+            else if (!directiveIssued && Elapsed >= Rules.roundSeconds * .2f)
+                BeginDirective((Directive)(1 + (Round - 1) % 3));
         }
 
         public void BeginDirective(Directive directive)
         {
             if (Phase != Phase.Running) return;
+            directiveIssued = true;
             ActiveDirective = directive; DirectiveRemaining = Rules.directiveSeconds;
             foreach (var p in Players) { p.DirectiveAwarded = false; p.DirectiveStreak = 0; p.DirectiveStartCorrect=p.Correct; p.DirectiveStartErrors=p.Errors; }
             LastEvent = "NULL: " + directive;
@@ -219,7 +219,7 @@ namespace LastKey.Core
 
         void AwardDirective(Competitor p)
         {
-            if (p.DirectiveAwarded) return;
+            if (p.Eliminated || p.DirectiveAwarded) return;
             p.DirectiveAwarded = true; p.RoundScore += Rules.directiveBonus;p.Bonus+=Rules.directiveBonus;
             LastEvent = p.Name + ": Directiva NULL cumplida +" + Rules.directiveBonus;
         }
