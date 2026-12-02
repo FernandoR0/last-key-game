@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
 using LastKey.Core;
 
 static class Program
@@ -148,6 +150,46 @@ static class Program
         Check(!shortRound.EchoOffered, "ECHO is skipped when the full challenge no longer fits");
     }
 
+    static T LoadResource<T>(string name) =>
+        JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name)),
+            new JsonSerializerOptions { IncludeFields = true });
+
+    static void TestContent()
+    {
+        var content = LoadResource<ContentBank>("last_key_content.json");
+        const string supported = "ABCDEFGHIJKLMNOPQRSTUVWXYZÑÁÉÍÓÚÜ0123456789.,;:?!¿¡´¨@#^~`%&$€¬[]{}\\|+-*/=_()<> ";
+        var banks = new[] { content.classic, content.code, content.numbers, content.memory, content.classic };
+        foreach (RoundMode mode in Enum.GetValues<RoundMode>())
+        {
+            var bank = banks[(int)mode];
+            Check(bank.All(s => !string.IsNullOrWhiteSpace(s) && s.All(c => supported.Contains(char.ToUpperInvariant(c)))) &&
+                bank.Distinct().Count() == bank.Length, "valid unique keyboard content: " + mode);
+            var game = new Competition(content: content);
+            game.StartRound(mode);
+            if (mode == RoundMode.Memory) game.Tick(game.Rules.memoryRevealSeconds + .1f);
+            Check(bank.Contains(game.Text), "round selects its content bank: " + mode);
+
+            var manager = new PromptManager(32);
+            manager.BeginRound(bank, mode);
+            Check(Enumerable.Range(0, bank.Length).Select(_ => manager.Next()).ToHashSet().SetEquals(bank),
+                "round consumes complete bank without repeats: " + mode);
+            string fallback = manager.Next();
+            bool matches = mode switch
+            {
+                RoundMode.Code => fallback.StartsWith("buffer[") && fallback.EndsWith(";"),
+                RoundMode.Numbers => fallback.All(c => char.IsAsciiDigit(c) || c == '-'),
+                RoundMode.Memory => fallback.StartsWith("Memoriza"),
+                RoundMode.SuddenDeath => fallback.StartsWith("Señal"),
+                _ => fallback.StartsWith("Registro")
+            };
+            Check(matches && fallback != manager.Next() &&
+                fallback.All(c => supported.Contains(char.ToUpperInvariant(c))), "valid mode-specific fallback: " + mode);
+        }
+
+        Check(content.numbers.All(s => s.All(c => char.IsAsciiDigit(c) || c == ' ' || c == '-')),
+            "Numbers uses only digits and separators");
+    }
+
     static void Main()
     {
         var g = Game();
@@ -189,6 +231,7 @@ static class Program
         TestDirectives();
         TestDanger();
         TestEcho();
+        TestContent();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }
 }

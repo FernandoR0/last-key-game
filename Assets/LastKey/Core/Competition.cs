@@ -33,7 +33,8 @@ namespace LastKey.Core
             "Escribe con calma. La precisión también gana carreras."
         };
         public string[] code = { "if (ready) return true;", "score += bonus;", "count = count + 1;" };
-        public string[] numbers = { "4821-73-906", "NODE-07-4821", "906 274 831 560" };
+        public string[] numbers = { "4821-73-906", "0703-4821", "906 274 831 560" };
+        public string[] memory = { "Luz azul.", "La clave duerme.", "Tres luces marcan el canal." };
     }
 
     public sealed class Competitor
@@ -113,9 +114,20 @@ namespace LastKey.Core
             ActiveDirective = Directive.None; DirectiveRemaining = 0;
             directiveIssued = echoIssued = EchoOffered = false;
             EchoOfferRemaining=0;
-            var bank = mode == RoundMode.Code ? Content.code : mode == RoundMode.Numbers ? Content.numbers : Content.classic;
-            if (bank == null || bank.Length == 0 || bank.Any(string.IsNullOrEmpty)) throw new ArgumentException("Empty content bank");
-            for(int i=0;i<4;i++){prompts[i].BeginRound(bank);Players[i].Prompt=prompts[i].Next();Players[i].MemoryRevealUntil=Rules.memoryRevealSeconds;}
+            string[] bank;
+            switch (mode)
+            {
+                case RoundMode.Code: bank = Content.code; break;
+                case RoundMode.Numbers: bank = Content.numbers; break;
+                case RoundMode.Memory: bank = Content.memory ?? Content.classic; break;
+                default: bank = Content.classic; break;
+            }
+            for (int i = 0; i < Players.Length; i++)
+            {
+                prompts[i].BeginRound(bank, mode);
+                Players[i].Prompt = prompts[i].Next();
+                Players[i].MemoryRevealUntil = Rules.memoryRevealSeconds;
+            }
             Phase = Phase.Running; LastEvent = "RONDA " + Round + " — " + mode;
         }
 
