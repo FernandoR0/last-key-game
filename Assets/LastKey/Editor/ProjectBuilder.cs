@@ -26,6 +26,8 @@ namespace LastKey.Editor
             string rendererPath="Assets/LastKey/Rendering/LastKeyRenderer.asset",pipelinePath="Assets/LastKey/Rendering/LastKeyURP.asset";
             var renderer=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
             if(renderer==null){renderer=ScriptableObject.CreateInstance<UniversalRendererData>();AssetDatabase.CreateAsset(renderer,rendererPath);}
+            // Without PostProcessData URP silently disables bloom, tonemapping, depth of field and SMAA (see VisualPolish).
+            if(renderer.postProcessData==null){renderer.postProcessData=AssetDatabase.LoadAssetAtPath<PostProcessData>("Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");EditorUtility.SetDirty(renderer);}
             var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pipelinePath);
             if(pipeline==null){pipeline=UniversalRenderPipelineAsset.Create(renderer);AssetDatabase.CreateAsset(pipeline,pipelinePath);}
             GraphicsSettings.defaultRenderPipeline=pipeline;QualitySettings.renderPipeline=pipeline;

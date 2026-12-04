@@ -14,13 +14,27 @@ namespace LastKey
             if(emission){m.SetFloat("_UseEmission",1);m.SetColor("_EmissionColor",color*1.3f);}
             return m;
         }
-        public static Material EnvironmentSurface(Color color,bool emission=false)
+        // Satin finish by default: enough smoothness to catch the reflection probe and practical lights without looking wet.
+        public static Material EnvironmentSurface(Color color,bool emission=false,float smoothness=.5f,float metallic=.12f)
         {
-            var m=new Material(Shader.Find("Universal Render Pipeline/Lit"));m.color=color;m.SetFloat("_Smoothness",.32f);m.SetFloat("_Metallic",.25f);
+            var m=new Material(Shader.Find("Universal Render Pipeline/Lit"));m.color=color;m.SetFloat("_Smoothness",smoothness);m.SetFloat("_Metallic",metallic);
             if(emission){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",color*2);}
             return m;
         }
-        public static GameObject Fit(string resource,Transform parent,Vector3 center,Vector3 size,Color color)
+        // Unlit HDR colour (intensity > 1) so thin light strips and indicators feed the bloom pass.
+        public static Material Emissive(Color color,float intensity=2.2f)
+        {
+            var m=new Material(Shader.Find("Universal Render Pipeline/Unlit"));var c=color*intensity;c.a=1;m.SetColor("_BaseColor",c);return m;
+        }
+        // Thin glowing bar without collider or shadows: inlays, baseboards and edge lights.
+        public static GameObject Strip(string name,Transform parent,Vector3 center,Vector3 size,Color color,float intensity=2.2f)
+        {
+            var strip=GameObject.CreatePrimitive(PrimitiveType.Cube);strip.name=name;UnityEngine.Object.Destroy(strip.GetComponent<Collider>());
+            strip.transform.SetParent(parent,false);strip.transform.localPosition=center;strip.transform.localScale=size;
+            var renderer=strip.GetComponent<Renderer>();renderer.sharedMaterial=Emissive(color,intensity);renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;renderer.receiveShadows=false;
+            return strip;
+        }
+        public static GameObject Fit(string resource,Transform parent,Vector3 center,Vector3 size,Color color,float smoothness=.5f,float metallic=.12f)
         {
             var prefab=Resources.Load<GameObject>("VisualProps/"+resource);
             if(prefab==null)throw new InvalidOperationException("Missing free visual prop "+resource);
@@ -34,7 +48,7 @@ namespace LastKey
             foreach(var renderer in renderers)
             {
                 var materials=renderer.sharedMaterials;
-                for(int i=0;i<materials.Length;i++)materials[i]=resource.StartsWith("Hair_")?Surface(color):EnvironmentSurface(color*(i==0?1:1.28f));
+                for(int i=0;i<materials.Length;i++)materials[i]=resource.StartsWith("Hair_")?Surface(color):EnvironmentSurface(color*(i==0?1:1.28f),false,smoothness,metallic);
                 renderer.sharedMaterials=materials;
             }
             return result;
@@ -47,7 +61,7 @@ namespace LastKey
             var renderer=band.GetComponent<Renderer>();var bounds=renderer.bounds;
             band.transform.localScale=Vector3.Scale(band.transform.localScale,new Vector3(size.x/bounds.size.x,size.y/bounds.size.y,size.z/bounds.size.z));
             band.transform.position+=station.TransformPoint(center)-renderer.bounds.center;
-            renderer.sharedMaterial=EnvironmentSurface(new Color(.24f,.27f,.31f));
+            renderer.sharedMaterial=EnvironmentSurface(new Color(.24f,.27f,.31f),false,.6f,.35f);
         }
     }
     public sealed class CollarVisual:MonoBehaviour
