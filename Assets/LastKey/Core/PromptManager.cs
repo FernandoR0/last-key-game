@@ -44,6 +44,7 @@ namespace LastKey.Core
                 case RoundMode.Numbers: return "906-" + fallback.ToString("D6", CultureInfo.InvariantCulture) + "-274";
                 case RoundMode.Memory: return "Memoriza la clave " + id + ".";
                 case RoundMode.SuddenDeath: return "Señal " + id + ". Cada tecla cuenta.";
+                case RoundMode.Chaos: return "Caos " + id + ": adapta el ritmo y sigue la señal.";
                 default: return "Registro " + id + ": conserva el ritmo y verifica cada tecla.";
             }
         }

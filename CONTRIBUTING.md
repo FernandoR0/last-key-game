@@ -13,7 +13,7 @@ Antes de mezclar, comprueba que se conservan estas reglas:
 - Cuatro participantes; gana la mayor puntuación acumulada tras todas las rondas.
 - Danger 100% elimina únicamente de la ronda actual.
 - NULL dirige pruebas; ECHO propone riesgos opcionales.
-- No presentar salas, Chaos ni Story Mode como implementados.
+- No presentar salas, Story Mode ni personalización como implementados.
 
 Conserva `.meta`, mantén recursos de terceros con su atribución y no subas `Library`, `Builds`, credenciales ni fuentes privadas ActorCore/Mixamo. No incluyas música, voces o recursos nuevos sin documentar su procedencia.
 

@@ -36,6 +36,8 @@ public static class CoreQa
         var m = new Competition(); m.StartRound(RoundMode.Memory); m.Input(0, m.Text[0]); Check(m.Players[0].Correct == 0, "memory reveal prevents premature input");
         m.Tick(4.1f); m.Input(0, m.Text[0]); Check(m.Players[0].Correct == 1, "memory input after reveal");
         var sd = new Competition(); sd.StartRound(RoundMode.SuddenDeath); sd.Input(0, '#'); Check(sd.Players[0].Danger == sd.Rules.errorDanger * sd.Rules.suddenDeathDangerMultiplier, "sudden death penalty");
+        var chaosGame = new Competition(); chaosGame.StartRound(RoundMode.Chaos);
+        Check(chaosGame.Chaos != ChaosModifier.None && chaosGame.RoundDuration > 0, "chaos selects a modifier");
         var h1 = Game(); var h2 = Game(); h1.Tick(15); for (int i=0; i<150; i++) h2.Tick(.1f);
         Check(h1.Players.Skip(1).Select(p=>p.Correct).SequenceEqual(h2.Players.Skip(1).Select(p=>p.Correct)), "bot simulation stable across frame subdivisions");
         var s = Game(new Rules { roundSeconds = 200 }); s.BeginDirective(Directive.SpeedCheck);

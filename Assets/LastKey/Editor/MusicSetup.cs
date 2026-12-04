@@ -17,7 +17,7 @@ namespace LastKey.Editor
             var mixer=AssetDatabase.LoadAssetAtPath<AudioMixer>(path);
             if(mixer==null)
             {
-                var type=AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("UnityEditor.Audio.AudioMixerController")).First(t=>t!=null);
+                var type=typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.Audio.AudioMixerController")??throw new InvalidOperationException("UnityEditor.Audio.AudioMixerController not found.");
                 mixer=(AudioMixer)type.GetMethod("CreateMixerControllerAtPath",BindingFlags.Public|BindingFlags.Static).Invoke(null,new object[]{path});
                 var master=type.GetProperty("masterGroup").GetValue(mixer);((UnityEngine.Object)master).name="MASTER";
                 var snapshot=type.GetProperty("startSnapshot").GetValue(mixer);

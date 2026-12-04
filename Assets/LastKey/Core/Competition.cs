@@ -5,8 +5,9 @@ using System.Linq;
 namespace LastKey.Core
 {
     public enum Phase { Ready, Running, Results, Finished }
-    public enum RoundMode { Classic, Code, Numbers, Memory, SuddenDeath }
+    public enum RoundMode { Classic, Code, Numbers, Memory, SuddenDeath, Chaos }
     public enum Directive { None, PrecisionProtocol, SpeedCheck, CleanStreak }
+    public enum ChaosModifier { None, Overload, Rush, EchoStorm, SlowRecovery }
 
     [Serializable] public class Rules
     {
@@ -19,6 +20,7 @@ namespace LastKey.Core
         public float speedTarget = 30, directiveSeconds = 12, memoryRevealSeconds = 4;
         public int echoReward = 80;
         public float echoRecovery = 18, echoPenalty = 12, echoSeconds = 14, echoOfferSeconds = 8;
+        public float chaosRushScale = .75f, chaosOverloadMultiplier = 2, chaosRecoveryScale = .5f, chaosEchoRewardScale = 1.5f, chaosEchoOfferAt = .3f;
         public float[] botWpm = { 27, 33, 42 };
         public float[] botAccuracy = { .88f, .92f, .96f };
         public float botWpmVariation = .15f, botAccuracyVariation = .02f;
@@ -80,7 +82,10 @@ namespace LastKey.Core
         public RoundMode Mode { get; private set; }
         public float Difficulty => Rules.rounds == 1 ? .5f : Math.Max(0, (Round - 1f) / (Rules.rounds - 1));
         public float Remaining { get; private set; }
-        public float Elapsed { get { return Rules.roundSeconds - Remaining; } }
+        public float RoundDuration { get; private set; }
+        public float Elapsed { get { return RoundDuration - Remaining; } }
+        public ChaosModifier Chaos { get; private set; }
+        public int EchoReward { get { return Chaos == ChaosModifier.EchoStorm ? (int)Math.Round(Rules.echoReward * Rules.chaosEchoRewardScale) : Rules.echoReward; } }
         public Directive ActiveDirective { get; private set; }
         public float DirectiveRemaining { get; private set; }
         public bool EchoOffered { get; private set; }
@@ -90,6 +95,8 @@ namespace LastKey.Core
         public string Target(int index){return Players[index].Prompt;}
         public string LastEvent { get; private set; } = "Preparado para la competencia.";
         readonly Random random;
+        readonly ChaosModifier[] chaosOrder;
+        int chaosIndex;
         bool directiveIssued, echoIssued;
 
         public Competition(Rules rules = null, ContentBank content = null, int seed = 4207, int humanIndex=0)
@@ -99,13 +106,18 @@ namespace LastKey.Core
             Players=names.Select((n,i)=>new Competitor(n,i!=humanIndex)).ToArray();
             for(int i=0;i<4;i++)prompts[i]=new PromptManager(seed);
             Rules = rules ?? new Rules(); Content = content ?? new ContentBank(); random = new Random(seed);
+            var chaosRandom = new Random(seed ^ 0x2f6e2b1);
+            chaosOrder = new[]{ChaosModifier.Overload,ChaosModifier.Rush,ChaosModifier.EchoStorm,ChaosModifier.SlowRecovery}.OrderBy(_ => chaosRandom.Next()).ToArray();
             if (Rules.rounds < 1 || Rules.roundSeconds <= 0 || Rules.directiveSeconds <= 0 ||
                 Rules.errorDanger <= 0 || Rules.recoveryPerCharacter < 0 ||
                 Rules.suddenDeathDangerMultiplier < 1 || Rules.precisionDangerMultiplier < 1 ||
                 Rules.echoSeconds <= 0 || Rules.echoOfferSeconds <= 0 || Rules.echoRecovery < 0 ||
                 Rules.echoPenalty < 0 || Rules.echoReward < 0 || Rules.botWpmVariation < 0 || Rules.botWpmVariation >= 1 || Rules.botAccuracyVariation < 0 ||
                 Rules.precisionTarget < 1 || Rules.streakStep < 1 || Rules.maxMultiplier < 1 || Rules.botWpm == null ||
-                Rules.botWpm.Length != 3 || Rules.botAccuracy == null || Rules.botAccuracy.Length != 3)
+                Rules.botWpm.Length != 3 || Rules.botAccuracy == null || Rules.botAccuracy.Length != 3 ||
+                Rules.chaosRushScale <= 0 || Rules.chaosRushScale > 1 || Rules.chaosOverloadMultiplier < 1 ||
+                Rules.chaosRecoveryScale < 0 || Rules.chaosRecoveryScale > 1 || Rules.chaosEchoRewardScale < 1 ||
+                Rules.chaosEchoOfferAt <= 0 || Rules.chaosEchoOfferAt >= 1)
                 throw new ArgumentException("Invalid competition rules");
         }
 
@@ -124,7 +136,10 @@ namespace LastKey.Core
             if (bank == null || bank.Length == 0 || bank.Any(string.IsNullOrWhiteSpace))
                 throw new ArgumentException("Empty content bank");
 
-            Round++; Mode = mode; Remaining = Rules.roundSeconds;
+            Round++; Mode = mode;
+            Chaos = mode == RoundMode.Chaos ? chaosOrder[chaosIndex++ % chaosOrder.Length] : ChaosModifier.None;
+            RoundDuration = Chaos == ChaosModifier.Rush ? Rules.roundSeconds * Rules.chaosRushScale : Rules.roundSeconds;
+            Remaining = RoundDuration;
             foreach (var p in Players) p.Reset();
             ActiveDirective = Directive.None; DirectiveRemaining = 0;
             directiveIssued = echoIssued = EchoOffered = false;
@@ -201,9 +216,10 @@ namespace LastKey.Core
             if (Remaining <= 0 || Players.All(p => p.Eliminated)) EndRound();
             else
             {
-                if (!directiveIssued && Elapsed >= Rules.roundSeconds * .2f)
+                if (!directiveIssued && Elapsed >= RoundDuration * .2f)
                     BeginDirective((Directive)(1 + (Round - 1) % 3));
-                if (!echoIssued && Elapsed >= Rules.roundSeconds * .55f)
+                float echoAt = Chaos == ChaosModifier.EchoStorm ? Rules.chaosEchoOfferAt : .55f;
+                if (!echoIssued && Elapsed >= RoundDuration * echoAt)
                 {
                     echoIssued = true;
                     EchoOfferRemaining = Math.Max(0, Math.Min(Rules.echoOfferSeconds, Remaining - Rules.echoSeconds));
@@ -228,7 +244,8 @@ namespace LastKey.Core
             {
                 float modeMultiplier = Mode == RoundMode.SuddenDeath ? Rules.suddenDeathDangerMultiplier : 1;
                 float directiveMultiplier = ActiveDirective == Directive.PrecisionProtocol ? Rules.precisionDangerMultiplier : 1;
-                return Rules.errorDanger * Math.Max(modeMultiplier, directiveMultiplier);
+                float chaosMultiplier = Chaos == ChaosModifier.Overload ? Rules.chaosOverloadMultiplier : 1;
+                return Rules.errorDanger * Math.Max(modeMultiplier, directiveMultiplier) * chaosMultiplier;
             }
         }
 
@@ -260,7 +277,8 @@ namespace LastKey.Core
             }
             p.Correct++; p.Combo++; p.BestCombo = Math.Max(p.BestCombo, p.Combo); p.DirectiveStreak++;
             p.RoundScore += Rules.characterPoints * Math.Min(Rules.maxMultiplier, 1 + p.Combo / Rules.streakStep);
-            p.Danger = Math.Max(0, p.Danger - Rules.recoveryPerCharacter);
+            float recovery = Rules.recoveryPerCharacter * (Chaos == ChaosModifier.SlowRecovery ? Rules.chaosRecoveryScale : 1);
+            p.Danger = Math.Max(0, p.Danger - recovery);
             if (ActiveDirective == Directive.CleanStreak && p.DirectiveStreak >= Rules.cleanTarget) AwardDirective(p);
             if (echo)
             {
@@ -320,10 +338,10 @@ namespace LastKey.Core
 
             if (success)
             {
-                p.RoundScore += Rules.echoReward;
-                p.Bonus += Rules.echoReward;
+                p.RoundScore += EchoReward;
+                p.Bonus += EchoReward;
                 p.Danger = Math.Max(0, p.Danger - Rules.echoRecovery);
-                LastEvent = p.Name + " ECHO completado +" + Rules.echoReward;
+                LastEvent = p.Name + " ECHO completado +" + EchoReward;
             }
             else
             {

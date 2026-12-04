@@ -11,14 +11,20 @@ namespace LastKey {
 public sealed partial class LastKeyGame {
  readonly Color paper=new Color(.918f,.953f,.965f),softWhite=new Color(.75f,.83f,.88f),gold=new Color(.90f,.68f,.39f),coral=new Color(.93f,.53f,.57f);
  static readonly CultureInfo numberCulture=CultureInfo.GetCultureInfo("es-PE");
- GameObject chrome,soundPopup,echoActions;Sprite pill,lightWash,darkWash;TMP_Text clockText,scoreText,speedText,accuracyText,errorText,comboText,typingHint,totalText;
+ GameObject chrome,soundPopup,echoActions;Sprite pill,lightWash,darkWash;TMP_Text clockText,scoreText,speedText,accuracyText,errorText,comboText,typingHint,totalText,chaosText;
  TMP_Text[] raceNames=new TMP_Text[4],racePoints=new TMP_Text[4];Image[] raceBars=new Image[4],roundMarks=new Image[5];
  Button acceptButton,ignoreButton;float comboPulseAt=-100,errorPulseUntil;bool soundPausedGame;TMP_Text masterPercent,musicPercent;
  // Animated HUD state: rows glide between ranks, numbers count toward their target, bars ease.
  readonly RectTransform[] raceRows=new RectTransform[4];readonly Image[] raceHeads=new Image[4];readonly float[] shownPoints=new float[4];
  Image dangerHead;ScreenFade fade;float shownRound,shownDanger;
  string Points(int value)=>value.ToString("N0",numberCulture);
- string ModeName(RoundMode mode)=>new[]{"Classic","Code","Numbers","Memory","Sudden Death"}[Mathf.Clamp((int)mode,0,4)];
+ string ModeName(RoundMode mode)=>mode switch{RoundMode.Classic=>"Classic",RoundMode.Code=>"Code",RoundMode.Numbers=>"Numbers",RoundMode.Memory=>"Memory",RoundMode.SuddenDeath=>"Sudden Death",RoundMode.Chaos=>"Chaos",_=>"Classic"};
+ string ChaosLine()=>Game.Chaos switch{
+  ChaosModifier.Overload=>"CHAOS  //  SOBRECARGA  ·  cada error suma ×"+rules.chaosOverloadMultiplier+" Danger",
+  ChaosModifier.Rush=>"CHAOS  //  PRISA  ·  ronda de "+Mathf.RoundToInt(Game.RoundDuration)+" s",
+  ChaosModifier.EchoStorm=>"CHAOS  //  TORMENTA ECHO  ·  aparece antes y vale "+Game.EchoReward+" pts",
+  ChaosModifier.SlowRecovery=>"CHAOS  //  LASTRE  ·  recuperación de Danger ×"+rules.chaosRecoveryScale,
+  _=>""};
  TMP_Text Text(string name,string text,float x,float y,float w,float h,float size,Color color,Transform parent=null,TextAlignmentOptions align=TextAlignmentOptions.TopLeft){var label=Label(name,text,x,y,w,h,size,color,parent);label.alignment=align;label.margin=Vector4.zero;return label;}
  Sprite Gradient(bool light){var tex=new Texture2D(light?128:1,light?1:128,TextureFormat.RGBA32,false);tex.wrapMode=TextureWrapMode.Clamp;for(int i=0;i<128;i++){float t=i/127f;var c=light?paper:Color.black;c.a=light?1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.80f,t)):(t<.18f?Mathf.Lerp(.8f,.10f,t/.18f):t>.65f?Mathf.Lerp(.08f,.44f,(t-.65f)/.35f):.08f);if(light)tex.SetPixel(i,0,c);else tex.SetPixel(0,i,c);}tex.Apply();return Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,.5f));}
  // Fully rounded, supersampled (crisp at any resolution); sliced for buttons, simple for icons and slider handles.
@@ -45,6 +51,7 @@ public sealed partial class LastKeyGame {
   var typeGroup=Cluster("typing",.08f,new Vector2(0,14));var statsGroup=Cluster("stats",.14f,new Vector2(0,18));var dangerGroup=Cluster("danger",.18f,new Vector2(0,18));
   GlassCard("Round card",48,100,452,88,roundGroup);
   top=Text("Round","",70,112,420,36,24,softWhite,roundGroup);top.font=Strong;top.characterSpacing=1;
+  chaosText=Text("Chaos modifier","",70,194,1000,24,15,gold,roundGroup);
   for(int i=0;i<5;i++){roundMarks[i]=Panel("Round "+i,70+i*44,164,36,4,softWhite,roundGroup).GetComponent<Image>();roundMarks[i].sprite=MenuTheme.Rounded(2);roundMarks[i].type=Image.Type.Sliced;}
   GlassCard("Clock card",800,34,320,124,clockGroup);
   clockText=Text("Time","",810,44,300,65,46,Color.white,clockGroup,TextAlignmentOptions.Center);clockText.font=Display;clockText.characterSpacing=4;clockText.rectTransform.pivot=new Vector2(.5f,.5f);clockText.rectTransform.anchoredPosition=new Vector2(960,-76.5f);MenuTheme.GlowText(clockText,MenuTheme.Accent,.5f);
@@ -124,12 +131,11 @@ public sealed partial class LastKeyGame {
 #endif
     break;}
    case ExperienceState.ModeSelect:{
-    Cameras.Portrait(HumanIndex,true);MenuFrame("MODOS DE JUEGO","Elige tu prueba  ·  Velocidad, precisión y puntos");
-    var descriptions=new[]{"Frases naturales. La experiencia principal.","Copia de código literal, sin examen de programación.","Secuencias numéricas y registros.","Observa, recuerda y escribe.","Los errores aumentan Danger cuatro veces más."};
+    Cameras.Portrait(HumanIndex,true);MenuFrame("MODOS DE JUEGO","Elige tu prueba  ·  Velocidad, precisión y caos");
+    var descriptions=new[]{"Frases naturales. La experiencia principal.","Copia de código literal, sin examen de programación.","Secuencias numéricas y registros.","Observa, recuerda y escribe.","Los errores aumentan Danger cuatro veces más.","Modificadores aleatorios: más riesgo, menos tiempo o ECHO intenso."};
     var detail=MenuNote("Mode description","",742,22,MenuTheme.Accent,60);
-    for(int i=0;i<5;i++){int selected=i;string beta=i==0?"":"  · Beta";MenuOption(ModeName((RoundMode)i),330+i*58,()=>{SelectedMode=(RoundMode)selected;OpenCharacterSelect();},ModeName((RoundMode)i)+"<size=60%><color=#8FA3AD>"+beta+"</color></size>",(RoundMode)i==SelectedMode,()=>detail.text=descriptions[selected]);}
-    MenuNote("Unavailable","Chaos  ·  próximamente",622,20,new Color(MenuTheme.Dim.r,MenuTheme.Dim.g,MenuTheme.Dim.b,.45f)).font=Display;
-    MenuOption("Volver",672,MainMenu);MenuFooter(820);break;}
+    for(int i=0;i<6;i++){int selected=i;string beta=i==0?"":"  · Beta";MenuOption(ModeName((RoundMode)i),330+i*58,()=>{SelectedMode=(RoundMode)selected;OpenCharacterSelect();},ModeName((RoundMode)i)+"<size=60%><color=#8FA3AD>"+beta+"</color></size>",(RoundMode)i==SelectedMode,()=>detail.text=descriptions[selected]);}
+    MenuOption("Volver",684,MainMenu);MenuFooter(820);break;}
    case ExperienceState.CharacterSelect:
     Arena.Arrange(HumanIndex);Cameras.Portrait(HumanIndex,true);MenuFrame("TU IDENTIDAD","Todos compiten con las mismas reglas.",620,820);
     for(int i=0;i<4;i++){int selected=i;MenuOption(Aliases[i]+" — "+Names[i],330+i*58,()=>ChooseCharacter(selected),null,i==HumanIndex);}
@@ -200,7 +206,7 @@ public sealed partial class LastKeyGame {
  public void Refresh(){
   if(Game==null||top==null)return;var p=Game.Players[HumanIndex];var ranking=Game.Ranking();bool isRound=Flow==ExperienceState.Gameplay;
   float dt=Time.unscaledDeltaTime,ease=1-Mathf.Exp(-dt*9);float Approach(float shown,float value)=>Mathf.Abs(shown-value)<.75f?value:Mathf.Lerp(shown,value,ease);
-  top.text=ModeName(SelectedMode)+"  <color=#5E7480>·</color>  Ronda "+Game.Round+" de "+rules.rounds;int remaining=Mathf.Max(0,Mathf.CeilToInt(Game.Remaining));clockText.text=(remaining/60).ToString("00")+":"+(remaining%60).ToString("00");
+  top.text=ModeName(SelectedMode)+"  <color=#5E7480>·</color>  Ronda "+Game.Round+" de "+rules.rounds;chaosText.text=Game.Mode==RoundMode.Chaos?ChaosLine():"";int remaining=Mathf.Max(0,Mathf.CeilToInt(Game.Remaining));clockText.text=(remaining/60).ToString("00")+":"+(remaining%60).ToString("00");
   // Last ten seconds: the clock warms to coral and breathes once per second.
   bool hurry=isRound&&remaining<=10&&Game.Phase==Phase.Running;float beat=hurry?Mathf.Pow(1-Mathf.Repeat(Game.Remaining,1),3):0;clockText.color=hurry?Color.Lerp(Color.white,coral,.55f+.45f*beat):Color.white;clockText.rectTransform.localScale=Vector3.one*(1+.05f*beat);
   for(int i=0;i<roundMarks.Length;i++){bool current=i==Game.Round-1;roundMarks[i].color=i<Game.Round-1?Alpha(cyan,.75f):current?Alpha(cyan,.75f+.25f*Mathf.Sin(Time.unscaledTime*3)):new Color(1,1,1,.16f);}
@@ -220,7 +226,7 @@ public sealed partial class LastKeyGame {
   }
   bool hasNull=Game.ActiveDirective!=Directive.None;bool offered=Game.EchoOffered&&!p.EchoResolved;bool active=p.EchoAccepted&&!p.EchoResolved;nullBacking.SetActive(hasNull);echoBacking.SetActive(offered||active);echoActions.SetActive(offered&&!active);bool both=hasNull&&(offered||active);nullBacking.GetComponent<RectTransform>().anchoredPosition=new Vector2(70,-(both?205:220));echoBacking.GetComponent<RectTransform>().anchoredPosition=new Vector2(70,-(both?395:220));
   directive.text="<size=22><color=#BCE8E5>NULL</color></size>\n"+(Game.ActiveDirective==Directive.PrecisionProtocol?"Protocolo de precisión":Game.ActiveDirective==Directive.SpeedCheck?"Prueba de velocidad":"Racha limpia")+"\n<size=22>"+(Game.ActiveDirective==Directive.PrecisionProtocol?"Escribe "+rules.precisionTarget+" caracteres sin errores · +"+rules.directiveBonus+" pts · +"+Game.CurrentErrorDanger.ToString("0.#")+" Danger por error":Game.ActiveDirective==Directive.SpeedCheck?"Alcanza "+rules.speedTarget+" WPM en esta ventana · +"+rules.directiveBonus+" pts":"Encadena "+rules.cleanTarget+" aciertos sin error · +"+rules.directiveBonus+" pts")+"\n<color=#B8CDD8>"+Game.DirectiveRemaining.ToString("0")+" s restantes</color></size>";
-  echo.text="<size=22><color=#E5AE63>ECHO</color></size>\n"+(active?"Reto en curso":"¿Aceptas el riesgo?")+"\n<size=22>+"+rules.echoReward+" pts / −"+rules.echoRecovery+" Danger. Fallar añade "+rules.echoPenalty+".\n"+(active?p.EchoRemaining.ToString("0.0"):Game.EchoOfferRemaining.ToString("0"))+" s restantes</size>";acceptButton.GetComponent<Image>().color=echoChoice?cyan:new Color(.22f,.35f,.4f);ignoreButton.GetComponent<Image>().color=echoChoice?new Color(.19f,.31f,.37f):cyan;ignoreButton.GetComponentInChildren<TMP_Text>().color=echoChoice?Color.white:ink;
+  echo.text="<size=22><color=#E5AE63>ECHO</color></size>\n"+(active?"Reto en curso":"¿Aceptas el riesgo?")+"\n<size=22>+"+Game.EchoReward+" pts / −"+rules.echoRecovery+" Danger. Fallar añade "+rules.echoPenalty+".\n"+(active?p.EchoRemaining.ToString("0.0"):Game.EchoOfferRemaining.ToString("0"))+" s restantes</size>";acceptButton.GetComponent<Image>().color=echoChoice?cyan:new Color(.22f,.35f,.4f);ignoreButton.GetComponent<Image>().color=echoChoice?new Color(.19f,.31f,.37f):cyan;ignoreButton.GetComponentInChildren<TMP_Text>().color=echoChoice?Color.white:ink;
   string target=active?Competition.EchoText:p.Prompt;int cursor=active?p.EchoCursor:p.Cursor;cursor=Mathf.Clamp(cursor,0,Mathf.Max(0,target.Length-1));bool error=Time.time<errorPulseUntil;
   typingHint.text=p.Eliminated?"Fuera de esta ronda · vuelves en la siguiente":active?"Reto de ECHO · escribe el código":error?"Tecla incorrecta · continúa con el carácter subrayado":"Escribe la siguiente frase";typingHint.color=error?coral:softWhite;
   typing.text=p.Eliminated?"Tus puntos permanecen.":target.Length==0?"Prepárate para escribir.":!active&&Game.Mode==RoundMode.Memory&&Game.Elapsed>=p.MemoryRevealUntil?"Texto oculto · recuerda la frase\n<size=28>"+cursor+" / "+target.Length+" caracteres</size>":"<color=#BCE8E5>"+Escape(target.Substring(0,cursor))+"</color><color="+(error?"#ED8790":"#FFFFFF")+"><u>"+Escape(target.Substring(cursor,1))+"</u></color><color=#D9E4EA>"+Escape(target.Substring(cursor+1))+"</color>";

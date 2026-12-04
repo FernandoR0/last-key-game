@@ -1,4 +1,4 @@
-using System;using System.IO;using System.Linq;using UnityEditor;using UnityEngine;
+using System;using System.IO;using System.Linq;using System.Reflection;using UnityEditor;using UnityEngine;
 namespace LastKey.Editor {
 public static class ProductionVisualSetup {
  public static void Prepare(){
@@ -17,6 +17,13 @@ public static class ProductionVisualSetup {
   body.AddComponent<ImportedMotionLibrary>().Clips=clips;PrefabUtility.SaveAsPrefabAsset(body,"Assets/Resources/MatchVisuals/ApprovedCharacter.prefab");UnityEngine.Object.DestroyImmediate(body);AssetDatabase.SaveAssets();for(int i=0;i<clips.Length;i++)Debug.Log("LAST_KEY_SOURCE "+names[i]+" length="+clips[i].length);Debug.Log("LAST_KEY_APPROVED_VISUALS_PREPARED");
  }
  public static void BuildWindows(){Prepare();ProjectBuilder.BuildWindows();}
- public static void BuildWebGLPreview(){Prepare();UnityEditor.WebGL.UserBuildSettings.codeOptimization=UnityEditor.WebGL.WasmCodeOptimization.BuildTimes;ProjectBuilder.BuildWebGL();}
- public static void BuildWebGL(){Prepare();UnityEditor.WebGL.UserBuildSettings.codeOptimization=UnityEditor.WebGL.WasmCodeOptimization.RuntimeSpeed;ProjectBuilder.BuildWebGL();}
+ public static void BuildWebGLPreview(){Prepare();SetWebGLOptimization("BuildTimes");ProjectBuilder.BuildWebGL();}
+ public static void BuildWebGL(){Prepare();SetWebGLOptimization("RuntimeSpeed");ProjectBuilder.BuildWebGL();}
+ static void SetWebGLOptimization(string value){
+  // The WebGL editor API lives in an optional module assembly that is not always referenced.
+  var type=Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor.WebGL.Extensions")??Type.GetType("UnityEditor.WebGL.UserBuildSettings, UnityEditor");
+  var property=type?.GetProperty("codeOptimization",BindingFlags.Public|BindingFlags.Static);
+  if(property==null){Debug.LogWarning("WebGL build support is not available; skipping code optimization setting.");return;}
+  property.SetValue(null,Enum.Parse(property.PropertyType,value));
+ }
 }}

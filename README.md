@@ -26,13 +26,13 @@ cd last-key-game
 - Una persona y tres bots; cinco rondas con puntuación acumulada.
 - WPM, precisión, errores, combo, Danger y clasificación en vivo.
 - NULL: directivas competitivas temporales. ECHO: retos opcionales de riesgo/recompensa.
-- Classic principal; Code, Numbers, Memory y Sudden Death beta.
+- Classic principal; Code, Numbers, Memory, Sudden Death y Chaos beta. Chaos altera cada ronda con sobrecarga, prisa, tormenta ECHO o lastre.
 - Cámara en primera persona, pantalla horizontal y teclado integrados en la mesa.
 - Cuatro identidades que comparten temporalmente un personaje ActorCore.
 - Introducción de la primera ronda, collar, animaciones Mixamo y audio por estado.
 - Revisión 31: tecleo 2,6–7,8 s del clip original; diez dedos y muñecas conservados.
 
-**Pendiente:** salas multijugador, Chaos, Story Mode, voces personales, personalización y cuatro modelos finales distintos. No hay publicación confirmada en Unity Play. Los enlaces `127.0.0.1` de informes antiguos solo funcionan en el equipo que ejecuta el servidor.
+**Pendiente:** salas multijugador, Story Mode, voces personales, personalización y cuatro modelos finales distintos. No hay publicación confirmada en Unity Play. Los enlaces `127.0.0.1` de informes antiguos solo funcionan en el equipo que ejecuta el servidor.
 
 ## Dónde trabajar
 
