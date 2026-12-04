@@ -12,9 +12,22 @@ public static class MenuTheme {
 
  // Orbitron is loaded at runtime as a dynamic TMP asset; the body font stays as fallback for accents and ñ.
  public static TMP_FontAsset Display(TMP_FontAsset fallback){
-  if(!loaded){loaded=true;var source=Resources.Load<Font>("Fonts/Orbitron");if(source!=null){display=TMP_FontAsset.CreateFontAsset(source);if(display!=null){display.name="Orbitron SDF (runtime)";if(fallback!=null)display.fallbackFontAssetTable=new List<TMP_FontAsset>{fallback};}}}
+  if(!loaded){loaded=true;var source=Resources.Load<Font>("Fonts/Orbitron");if(source!=null){display=TMP_FontAsset.CreateFontAsset(source);if(display!=null){display.name="Orbitron SDF (runtime)";var chain=new List<TMP_FontAsset>();var bodyFace=Body(fallback);if(bodyFace!=null&&bodyFace!=fallback)chain.Add(bodyFace);if(fallback!=null)chain.Add(fallback);display.fallbackFontAssetTable=chain;}}}
   return display??fallback;
  }
+ // Rajdhani (OFL) for body copy and labels: narrow, technical and calmer than the display face. Liberation stays as fallback
+ // for glyphs Rajdhani lacks (arrows, minus sign). SemiBold is used for names and emphasis.
+ static TMP_FontAsset body,bodyStrong;static bool bodyLoaded;
+ public static TMP_FontAsset Body(TMP_FontAsset fallback,bool strong=false){
+  if(!bodyLoaded){bodyLoaded=true;body=Runtime("Fonts/Rajdhani-Medium","Rajdhani Medium SDF (runtime)",fallback);bodyStrong=Runtime("Fonts/Rajdhani-SemiBold","Rajdhani SemiBold SDF (runtime)",fallback);}
+  return (strong?bodyStrong??body:body)??fallback;
+ }
+ static TMP_FontAsset Runtime(string resource,string name,TMP_FontAsset fallback){
+  var source=Resources.Load<Font>(resource);if(source==null)return null;var asset=TMP_FontAsset.CreateFontAsset(source);if(asset==null)return null;
+  asset.name=name;if(fallback!=null)asset.fallbackFontAssetTable=new List<TMP_FontAsset>{fallback};return asset;
+ }
+ // Procedural UI sprites are rendered at 2x and imported at 200 PPU: same layout size, crisp edges at 1440p/4K.
+ const int Supersample=2;
 
  static Texture2D NewTexture(int w,int h,TextureWrapMode wrap){return new Texture2D(w,h,TextureFormat.RGBA32,false){wrapMode=wrap,filterMode=FilterMode.Bilinear};}
 
@@ -62,16 +75,39 @@ public static class MenuTheme {
  // Cut-corner shape for 9-sliced Images. edge<=0 gives a solid fill; edge>0 gives an anti-aliased outline that wide.
  public static Sprite Chamfer(int cut,float edge=0){
   string key="chamfer-"+cut+"-"+edge;if(cache.TryGetValue(key,out var cached))return cached;
-  int size=cut*2+8,border=cut+3;var tex=NewTexture(size,size,TextureWrapMode.Clamp);
-  for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-   float px=x+.5f,py=y+.5f,rx=size-px,ry=size-py;
+  const int s=Supersample;int size=cut*2+8,border=cut+3;var tex=NewTexture(size*s,size*s,TextureWrapMode.Clamp);
+  for(int y=0;y<size*s;y++)for(int x=0;x<size*s;x++){
+   float px=(x+.5f)/s,py=(y+.5f)/s,rx=size-px,ry=size-py;
    float d=Mathf.Min(Mathf.Min(px,py),Mathf.Min(rx,ry));
    d=Mathf.Min(d,Mathf.Min((px+py-cut)*.7071f,(rx+py-cut)*.7071f));d=Mathf.Min(d,Mathf.Min((px+ry-cut)*.7071f,(rx+ry-cut)*.7071f));
-   float inside=Mathf.Clamp01(d+.5f);float a=edge<=0?inside:inside*Mathf.Clamp01(edge-d+.5f);
+   float inside=Mathf.Clamp01(d*s+.5f);float a=edge<=0?inside:inside*Mathf.Clamp01((edge-d)*s+.5f);
    tex.SetPixel(x,y,new Color(1,1,1,a));
   }
   tex.Apply();
-  return cache[key]=Sprite.Create(tex,new Rect(0,0,size,size),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(border,border,border,border));
+  return cache[key]=Sprite.Create(tex,new Rect(0,0,size*s,size*s),new Vector2(.5f,.5f),100*s,0,SpriteMeshType.FullRect,new Vector4(border*s,border*s,border*s,border*s));
+ }
+ // Rounded rectangle for 9-sliced Images (HUD glass, pills, bars). edge>0 gives an anti-aliased outline that wide.
+ public static Sprite Rounded(int radius,float edge=0){
+  string key="round-"+radius+"-"+edge;if(cache.TryGetValue(key,out var cached))return cached;
+  const int s=Supersample;int size=radius*2+4;float half=size/2f;var tex=NewTexture(size*s,size*s,TextureWrapMode.Clamp);
+  for(int y=0;y<size*s;y++)for(int x=0;x<size*s;x++){
+   float qx=Mathf.Abs((x+.5f)/s-half)-(half-radius),qy=Mathf.Abs((y+.5f)/s-half)-(half-radius);
+   float outside=new Vector2(Mathf.Max(qx,0),Mathf.Max(qy,0)).magnitude+Mathf.Min(Mathf.Max(qx,qy),0)-radius;float d=-outside;
+   float inside=Mathf.Clamp01(d*s+.5f);float a=edge<=0?inside:inside*Mathf.Clamp01((edge-d)*s+.5f);
+   tex.SetPixel(x,y,new Color(1,1,1,a));
+  }
+  tex.Apply();int border=(radius+1)*s;
+  return cache[key]=Sprite.Create(tex,new Rect(0,0,size*s,size*s),new Vector2(.5f,.5f),100*s,0,SpriteMeshType.FullRect,new Vector4(border,border,border,border));
+ }
+ // Progress fill: dim tail rising to a bright head on the right, with rounded ends.
+ public static Sprite Bar(){
+  const string key="bar";if(cache.TryGetValue(key,out var cached))return cached;
+  const int w=256,h=16;var tex=NewTexture(w,h,TextureWrapMode.Clamp);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   float t=x/(w-1f);float body=Mathf.Lerp(.28f,1f,Mathf.Pow(t,1.6f));float dy=Mathf.Abs((y+.5f)-h/2f)/(h/2f);float edge=Mathf.Clamp01((1-dy)*h/2f);
+   float ends=Mathf.Clamp01(Mathf.Min(x+.5f,w-x-.5f)/(h/2f)*1.4f);tex.SetPixel(x,y,new Color(1,1,1,body*edge*Mathf.Min(1,ends+.35f)));
+  }
+  tex.Apply();return cache[key]=Sprite.Create(tex,new Rect(0,0,w,h),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,new Vector4(8,0,8,0));
  }
  // Adds a soft glow to a TMP label without extra assets (per-instance material).
  public static void GlowText(TMP_Text label,Color glow,float power=.35f){
