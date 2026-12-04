@@ -304,7 +304,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 1
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: -4081810014479161689, guid: 7d8e6b1aae971044393d5b97de9cdeee, type: 3}
+  m_Mesh: {fileID: -4081810014479161689, guid: 67cbbc25a430a7d4a81fd09df8597232, type: 3}
   m_Bones:
   - {fileID: 6568698870904119259}
   - {fileID: 4548038566132314880}
@@ -2928,7 +2928,7 @@ Animator:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6580386918451393412}
   m_Enabled: 1
-  m_Avatar: {fileID: 9000000, guid: 7d8e6b1aae971044393d5b97de9cdeee, type: 3}
+  m_Avatar: {fileID: 9000000, guid: 67cbbc25a430a7d4a81fd09df8597232, type: 3}
   m_Controller: {fileID: 0}
   m_CullingMode: 1
   m_UpdateMode: 0
@@ -2954,17 +2954,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LastKey.ImportedMotionLibrary
   Clips:
-  - {fileID: -203655887218126122, guid: d0f335f1725351241bdeda5832d3d145, type: 3}
-  - {fileID: -203655887218126122, guid: e9986d7c24b43c84b86d0e26449ce46a, type: 3}
-  - {fileID: -203655887218126122, guid: e0b528a2b03df93438cafd39be4b4a8c, type: 3}
-  - {fileID: -203655887218126122, guid: 132e801fa63438e40a79eb9bf0b77eac, type: 3}
-  - {fileID: -203655887218126122, guid: 73152023fba3e0044924b8dc909b8e11, type: 3}
-  - {fileID: -203655887218126122, guid: 49b5674699f764f40b944a3627cbd44c, type: 3}
-  - {fileID: -203655887218126122, guid: 4c6d019ca7e376a4c96e85546eba245f, type: 3}
-  - {fileID: -203655887218126122, guid: f61f25cdbc1ff014baee411c90b516b7, type: 3}
-  - {fileID: -203655887218126122, guid: d41fa598c7fbf514f9d905f1f5f4fa83, type: 3}
-  - {fileID: -203655887218126122, guid: fbcfc8388518a7642839a10348f51ce1, type: 3}
-  - {fileID: -203655887218126122, guid: e1bd6488161f2a14fb6be2028f00f886, type: 3}
+  - {fileID: -203655887218126122, guid: dca18936fcbd0924a85f19a32e86ceba, type: 3}
+  - {fileID: -203655887218126122, guid: 135bfdb7c32f5164f9ee053daab74542, type: 3}
+  - {fileID: -203655887218126122, guid: fa6b974c0c161274a8c0c8d85cacead1, type: 3}
+  - {fileID: -203655887218126122, guid: bd7376d99c2358d4f8ddbf0bda0feee8, type: 3}
+  - {fileID: -203655887218126122, guid: 30e6dace2d6eb4a4e90466a583270c10, type: 3}
+  - {fileID: -203655887218126122, guid: dcbe868329a1a86499a1f295b33d0353, type: 3}
+  - {fileID: -203655887218126122, guid: b715ddc9a7646c043873bc6f5a76bb15, type: 3}
+  - {fileID: -203655887218126122, guid: 1078fcddff66ecf4d9f6ca12bbdc1090, type: 3}
+  - {fileID: -203655887218126122, guid: 6bb8a72208e97f74a85da64e9cc7c421, type: 3}
+  - {fileID: -203655887218126122, guid: 86bfc463cedf2f5478d29826c228633d, type: 3}
+  - {fileID: -203655887218126122, guid: c9cb77767e73a26428d4d6603165e30a, type: 3}
 --- !u!1 &6757367131884843565
 GameObject:
   m_ObjectHideFlags: 0

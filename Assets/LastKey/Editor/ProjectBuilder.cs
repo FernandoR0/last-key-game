@@ -20,7 +20,7 @@ namespace LastKey.Editor
             if(!File.Exists("Assets/TextMesh Pro/Resources/TMP Settings.asset"))
             {
                 var essential=Path.Combine(EditorApplication.applicationContentsPath,"Resources/PackageManager/BuiltInPackages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage");
-                AssetDatabase.ImportPackage(essential,false);
+                UnityEditor.AssetPackage.Package.Import(essential,false);
             }
             Directory.CreateDirectory("Assets/LastKey/Scenes");Directory.CreateDirectory("Assets/LastKey/Rendering");
             string rendererPath="Assets/LastKey/Rendering/LastKeyRenderer.asset",pipelinePath="Assets/LastKey/Rendering/LastKeyURP.asset";
