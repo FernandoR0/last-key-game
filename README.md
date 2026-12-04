@@ -5,6 +5,9 @@ Competencia de mecanografía 3D por rondas, desarrollada con Unity 6.
 **4 participantes · 5 rondas de 60 s · gana la mayor puntuación acumulada.**
 Danger 100% elimina solo de la ronda actual; los puntos se conservan.
 
+> **Cuatro participantes. Cinco rondas. Una sola regla: cada tecla cuenta.**  
+> Velocidad, precisión y nervios de acero: sobrevive al Danger, domina el caos y escribe la última palabra.
+
 ![Partida real de LAST KEY](Docs/typing31/typing.png)
 
 ## Para empezar
