@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -158,7 +159,7 @@ static class Program
     {
         var content = LoadResource<ContentBank>("last_key_content.json");
         const string supported = "ABCDEFGHIJKLMNOPQRSTUVWXYZÑÁÉÍÓÚÜ0123456789.,;:?!¿¡´¨@#^~`%&$€¬[]{}\\|+-*/=_()<> ";
-        var banks = new[] { content.classic, content.code, content.numbers, content.memory, content.classic };
+        var banks = new[] { content.classic, content.code, content.numbers, content.memory, content.classic, content.classic };
         foreach (RoundMode mode in Enum.GetValues<RoundMode>())
         {
             var bank = banks[(int)mode];
@@ -180,6 +181,7 @@ static class Program
                 RoundMode.Numbers => fallback.All(c => char.IsAsciiDigit(c) || c == '-'),
                 RoundMode.Memory => fallback.StartsWith("Memoriza"),
                 RoundMode.SuddenDeath => fallback.StartsWith("Señal"),
+                RoundMode.Chaos => fallback.StartsWith("Caos"),
                 _ => fallback.StartsWith("Registro")
             };
             Check(matches && fallback != manager.Next() &&
@@ -300,6 +302,49 @@ static class Program
         }
     }
 
+    static void TestChaos()
+    {
+        var rules = LoadResource<Rules>("last_key_rules.json");
+        var content = LoadResource<ContentBank>("last_key_content.json");
+        var seen = new HashSet<ChaosModifier>();
+        for (int seed = 1; seed <= 20; seed++)
+        {
+            var game = new Competition(rules, content, seed);
+            game.StartRound(RoundMode.Chaos);
+            Check(game.Mode == RoundMode.Chaos && game.Chaos != ChaosModifier.None,
+                "chaos selects a modifier: seed " + seed);
+            seen.Add(game.Chaos);
+            switch (game.Chaos)
+            {
+                case ChaosModifier.Overload:
+                    game.Input(0, '#');
+                    Check(Math.Abs(game.Players[0].Danger - rules.errorDanger * rules.chaosOverloadMultiplier) < .01,
+                        "chaos overload increases danger");
+                    break;
+                case ChaosModifier.Rush:
+                    Check(Math.Abs(game.RoundDuration - rules.roundSeconds * rules.chaosRushScale) < .01,
+                        "chaos rush shortens round");
+                    break;
+                case ChaosModifier.EchoStorm:
+                    Check(game.EchoReward == (int)Math.Round(rules.echoReward * rules.chaosEchoRewardScale),
+                        "chaos echo storm raises reward");
+                    break;
+                case ChaosModifier.SlowRecovery:
+                    game.Players[0].Danger = 50;
+                    game.Input(0, game.Text[game.Players[0].Cursor]);
+                    Check(Math.Abs(game.Players[0].Danger - (50 - rules.recoveryPerCharacter * rules.chaosRecoveryScale)) < .01,
+                        "chaos slow recovery reduces recovery");
+                    break;
+            }
+        }
+        Check(seen.SetEquals(Enum.GetValues<ChaosModifier>().Where(m => m != ChaosModifier.None)),
+            "chaos uses every modifier");
+        var classic = new Competition(rules, content);
+        classic.StartRound(RoundMode.Classic);
+        Check(classic.Chaos == ChaosModifier.None && classic.RoundDuration == rules.roundSeconds,
+            "classic has no chaos modifier");
+    }
+
     static void Main(string[] args)
     {
         if (args.Contains("--simulate-balance"))
@@ -348,6 +393,7 @@ static class Program
         TestDanger();
         TestEcho();
         TestContent();
+        TestChaos();
         TestCompetitiveBalance();
         Console.WriteLine("TOTAL " + passed + " PASS");
     }

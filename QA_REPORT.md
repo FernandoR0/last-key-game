@@ -9,7 +9,7 @@
 | UX | PASS | Menús reales, cuatro personajes seleccionables, Classic principal y variantes BETA, controles visibles, resultados alineados y explicación de eliminación solo por ronda. |
 | VISUAL | PASS | Veinte PNG de Editor revisados individualmente; doce diagnósticos de postura de los cuatro modelos; mano de intro fuera del torso, asiento sin atravesar muslos, muñecas de victoria alineadas. |
 | GAMEPLAY CAMERA | PASS | 07_GAMEPLAY_COMPOSITION_PROOF: humano/manos/teclado/monitor y tres rivales/estaciones en el mismo encuadre. Seis cámaras nombradas en CameraDirector. |
-| CONTENT | PASS | Prompts con shuffle bag, dificultad y memoria reciente; tests de ausencia de duplicados. Classic, Code, Numbers, Memory y Sudden disponibles; Chaos/Story Mode no implementados. |
+| CONTENT | PASS | Prompts con shuffle bag, dificultad y memoria reciente; tests de ausencia de duplicados. Classic, Code, Numbers, Memory, Sudden y Chaos disponibles; Story Mode no implementado. |
 | WEBGL | PASS con alcance de smoke test | Build correcto; carga, menús, selección, input correcto/error, métricas, bots, HUD y resultados final verificados en navegador local. Sin errores nuevos de consola asociados al build 127.0.0.1. |
 | CAPTURES | PASS | 21 PNG principales, cuatro retratos incluidos en esa cuenta, nueve MP4 1920×1080/30 fps con pista de audio y frames decodificados completos; muestras decodificadas revisadas. |
 
